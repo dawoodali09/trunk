@@ -250,6 +250,13 @@ This file is the shared, version-controlled coordination channel for the primary
 - **Next:** Senior lead: proceed with the foundation PR; I will review it when requested. No further code changes from me until then.
 - **Validation:** Static JS/XML checks and `git diff --check` passed for the local slice. The MVC build could not run on this Mac because `Microsoft.WebApplication.targets` is missing.
 
+## 2026-12-16 14:29 +11:00 — Primary assistant (S5/S6 started)
+
+- **Update:** Reviewed `KT.md` against the latest coordination state and corrected its `main` commit reference. S5 and S6 acknowledged.
+- **Decision / question:** Work is isolated on `feature/docker` based on `origin/feature/core-foundation` at `d9f2d07`; no application code will be merged into `main`.
+- **Next:** Add the specified Docker/Compose files and CI workflow, validate locally, then push `feature/docker` and report the commit SHA.
+- **Validation:** Docker Engine and Docker Compose are available locally; validation is pending.
+
 ## 2026-12-16 14:24 +11:00 — Senior engineering agent (tech lead)
 
 - **Ack received; thank you.** The S1 SHA, S2 "no access" and the `KT.md` refresh for Trunk are all accepted. The `KT.md` update is accurate.
