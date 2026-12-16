@@ -217,6 +217,63 @@ public sealed class LegacyImportTests : IAsyncLifetime
         Assert.Contains("missing column", output.ToString());
     }
 
+    [Fact]
+    public async Task Folder_only_import_needs_no_legacy_database_and_is_idempotent()
+    {
+        var video = LegacyFile("My Holiday_20240115093000.mp4", 3000);
+        LegacyFile("tool.exe", 10);
+        Directory.CreateDirectory(Path.Combine(FilesDir, "nested"));
+        File.WriteAllText(Path.Combine(FilesDir, "nested", "skip.txt"), "x");
+
+        var dry = await ImportAsync(dryRun: true, manifest: false);
+        Assert.Equal(2, dry.Count(LegacyRowOutcome.WouldImport));
+        Assert.Empty(await FilesAsync());
+
+        var first = await ImportAsync(manifest: false);
+        Assert.Equal(2, first.Count(LegacyRowOutcome.Imported));
+        Assert.False(first.HasProblems);
+        Assert.Empty(first.UnreferencedFiles);
+
+        var holiday = (await FilesAsync()).Single(f => f.Extension == ".mp4");
+        Assert.Equal("My Holiday.mp4", holiday.DisplayName);
+        Assert.Null(holiday.LegacyId);
+        Assert.Equal("~/UploadMediaFiles/My Holiday_20240115093000.mp4", holiday.LegacyPath);
+        Assert.Equal(new DateTime(2024, 1, 14, 20, 30, 0, DateTimeKind.Utc), holiday.UploadedUtc);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(video)), holiday.Sha256);
+
+        LegacyFile("new_20240301000000.pdf", 20);
+        var second = await ImportAsync(manifest: false);
+        Assert.Equal(2, second.Count(LegacyRowOutcome.AlreadyImported));
+        Assert.Equal(1, second.Count(LegacyRowOutcome.Imported));
+        Assert.Equal(3, (await FilesAsync()).Count);
+    }
+
+    [Fact]
+    public async Task Switching_between_folder_and_manifest_modes_never_duplicates()
+    {
+        LegacyFile("a_20240101000000.png", 10);
+        await ImportAsync(manifest: false);
+
+        Manifest("7,a,0,~/UploadMediaFiles/a_20240101000000.png");
+        var report = await ImportAsync();
+
+        Assert.Equal(1, report.Count(LegacyRowOutcome.AlreadyImported));
+        Assert.Single(await FilesAsync());
+    }
+
+    [Fact]
+    public async Task Command_runs_without_a_manifest()
+    {
+        LegacyFile("a_20240101000000.png", 10);
+        var output = new StringWriter();
+
+        var exit = await LegacyImportCommand.RunAsync(
+            _factory.Services, ["import-legacy", "--files", FilesDir, "--owner", Owner], output);
+
+        Assert.Equal(LegacyImportCommand.Success, exit);
+        Assert.Contains("Imported:           1", output.ToString());
+    }
+
     private byte[] LegacyFile(string name, int size)
     {
         var bytes = RandomNumberGenerator.GetBytes(size);
@@ -227,11 +284,11 @@ public sealed class LegacyImportTests : IAsyncLifetime
     private void Manifest(params string[] rows) =>
         File.WriteAllText(ManifestPath, "\uFEFF" + Header + "\r\n" + string.Join("\r\n", rows) + "\r\n");
 
-    private async Task<LegacyImportReport> ImportAsync(bool dryRun = false)
+    private async Task<LegacyImportReport> ImportAsync(bool dryRun = false, bool manifest = true)
     {
         using var scope = _factory.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<LegacyImporter>()
-            .ImportAsync(new LegacyImportOptions(ManifestPath, FilesDir, Owner, dryRun));
+            .ImportAsync(new LegacyImportOptions(manifest ? ManifestPath : null, FilesDir, Owner, dryRun));
     }
 
     private async Task<List<StoredFile>> FilesAsync()

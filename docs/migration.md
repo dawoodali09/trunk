@@ -19,9 +19,11 @@ The legacy app had no users, so **every migrated file belongs to one Trunk accou
 
 The legacy folder and database are only ever read.
 
-## 1. Export the manifest (on the legacy host)
+## 1. Export the manifest (optional, only if the legacy database is reachable)
 
-Run this in **Windows PowerShell 5.1** (`powershell.exe`, which has `System.Data.SqlClient` built in), on or near the legacy SQL Server. Do not use `sqlcmd -o`: it does not quote fields, and file names can contain commas.
+**You can skip this step.** Without `--manifest`, the importer reads only the `UploadMediaFiles` folder (D-021): every file there is imported, the display name comes from the stored name with its `_yyyyMMddHHmmss` stamp removed, and the upload date comes from that stamp. No SQL Server is needed. What a manifest adds: the original name exactly as the user typed it (for example with commas or a different extension), `mediaid` for the report, a size cross-check, and leaving out files the old app never listed.
+
+If `FileUploadDB` is available, run this in **Windows PowerShell 5.1** (`powershell.exe`, which has `System.Data.SqlClient` built in), on or near the legacy SQL Server. Do not use `sqlcmd -o`: it does not quote fields, and file names can contain commas.
 
 ```powershell
 $cs = 'Server=<legacy-sql>;Database=FileUploadDB;Integrated Security=True;TrustServerCertificate=True'
@@ -42,7 +44,7 @@ $table | Select-Object mediaid, filename, filesize, filepath |
 
 ## 2. Snapshot the files
 
-Copy the legacy upload folder to the Docker host, for example to `E:\Trunk\legacy`, together with the manifest:
+Copy the legacy upload folder to the Docker host, for example to `E:\Trunk\legacy`, together with the manifest if you have one:
 
 ```powershell
 robocopy \\<legacy-host>\<site>\UploadMediaFiles E:\Trunk\legacy\UploadMediaFiles /E /COPY:DAT /DCOPY:T /R:2 /W:5 /NP /LOG:E:\Trunk\legacy\robocopy.log
@@ -57,9 +59,10 @@ The owner account must already exist in Trunk. On the Docker host, from the comp
 
 ```powershell
 docker compose run --rm -v E:/Trunk/legacy:/import:ro -v E:/Trunk/reports:/reports trunk import-legacy `
-	--manifest /import/MediaFiles.csv --files /import/UploadMediaFiles `
-	--owner <owner-email> --dry-run --report /reports/import-dryrun.csv
+	--files /import/UploadMediaFiles --owner <owner-email> --dry-run --report /reports/import-dryrun.csv
 ```
+
+Add `--manifest /import/MediaFiles.csv` if you exported one in step 1. Without it, each file in the folder is one row, re-runs skip files whose old link is already in Trunk, and `mediaid` stays empty. Switching between the two modes never creates duplicates.
 
 The legacy snapshot is mounted read-only; reports go to `E:\Trunk\reports`.
 
@@ -90,12 +93,12 @@ Then verify:
 - The summary count equals the manifest row count minus the rows reported as problems.
 - Spot-check about 5 files. Sign in as the owner, open `/UploadMediaFiles/<legacy name>`, and confirm the right file opens. Compare a SHA-256 hash with the source:
   - in Trunk: `Get-FileHash -Algorithm SHA256` on the downloaded file;
-  - in the database: `SELECT Sha256 FROM Files WHERE LegacyId = <id>`.
+  - in the database: `docker compose exec db psql -U trunk -d trunk -c "SELECT \"Sha256\" FROM \"Files\" WHERE \"LegacyPath\" = '~/UploadMediaFiles/<legacy name>'"`.
 - The owner's usage in **Admin → Users** matches the total imported bytes.
 
 ## 5. Cutover and decommission (D-013)
 
-1. Freeze the legacy site (read-only), then repeat steps 1–2 for a fresh snapshot.
+1. Freeze the legacy site (read-only), then repeat step 2 (and step 1 if you use a manifest) for a fresh snapshot.
 2. Re-run the import. Only rows added since the last run are imported.
 3. Point `fu.dawoodali.co.nz` at Trunk. Old links redirect to the matching Trunk pages.
 4. Keep the legacy server stopped, but intact, for 14 days.

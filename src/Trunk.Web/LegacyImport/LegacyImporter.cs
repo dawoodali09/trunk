@@ -10,8 +10,10 @@ using Trunk.Web.Services;
 
 namespace Trunk.Web.LegacyImport;
 
+/// <param name="ManifestPath">CSV export of the legacy <c>MediaFiles</c> table, or <c>null</c> to import every file in the folder
+/// using only its stored name (no legacy database needed).</param>
 public sealed record LegacyImportOptions(
-    string ManifestPath,
+    string? ManifestPath,
     string FilesPath,
     string Owner,
     bool DryRun,
@@ -54,8 +56,8 @@ public sealed class LegacyImportReport
 }
 
 /// <summary>
-/// Imports the legacy <c>MediaFiles</c> table and <c>UploadMediaFiles</c> folder into one owner's private library.
-/// Idempotent: rows whose <c>mediaid</c> was already imported are skipped, so the same command can be re-run at cutover.
+/// Imports the legacy <c>UploadMediaFiles</c> folder (optionally with a CSV export of the <c>MediaFiles</c> table) into one owner's private library.
+/// Idempotent: files already imported (by <c>mediaid</c>, or by their legacy path) are skipped, so the same command can be re-run at cutover.
 /// The legacy folder is only ever read.
 /// </summary>
 public sealed partial class LegacyImporter(
@@ -77,22 +79,30 @@ public sealed partial class LegacyImporter(
             throw new DirectoryNotFoundException($"Legacy files folder '{filesRoot}' does not exist.");
         }
 
-        IReadOnlyList<LegacyRow> rows;
-        using (var reader = new StreamReader(options.ManifestPath, detectEncodingFromByteOrderMarks: true))
-        {
-            rows = LegacyManifest.Read(reader);
-        }
-
         var zone = FindTimeZone(options.TimeZoneId);
 
         // Legacy paths came from Windows, so match names case-insensitively even when running on Linux.
         var onDisk = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var path in Directory.EnumerateFiles(filesRoot))
+        foreach (var path in Directory.EnumerateFiles(filesRoot).Order(StringComparer.OrdinalIgnoreCase))
         {
             onDisk.TryAdd(Path.GetFileName(path), path);
         }
 
+        var folderOnly = options.ManifestPath is null;
+        IReadOnlyList<LegacyRow> rows;
+        if (folderOnly)
+        {
+            rows = onDisk.Keys.Select((name, i) => new LegacyRow(i + 1, null, null, null, "~/" + LegacyFolder + name)).ToList();
+        }
+        else
+        {
+            using var reader = new StreamReader(options.ManifestPath!, detectEncodingFromByteOrderMarks: true);
+            rows = LegacyManifest.Read(reader);
+        }
+
         var imported = (await db.Files.Where(f => f.LegacyId != null).Select(f => f.LegacyId!.Value).ToListAsync(ct)).ToHashSet();
+        var importedPaths = (await db.Files.Where(f => f.LegacyPath != null).Select(f => f.LegacyPath!).ToListAsync(ct))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var seen = new HashSet<int>();
         var referenced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var report = new LegacyImportReport { DryRun = options.DryRun, OwnerEmail = owner.Email ?? options.Owner };
@@ -106,24 +116,32 @@ public sealed partial class LegacyImporter(
                 referenced.Add(name);
             }
 
-            if (row.MediaId is not { } mediaId)
+            if (folderOnly)
+            {
+                // Without the legacy table the old link is the identity, so re-runs skip files already imported.
+                if (importedPaths.Contains(LegacyRedirectController.LegacyUploadPrefix + name))
+                {
+                    report.Rows.Add(new(row.Line, null, name, null, LegacyRowOutcome.AlreadyImported, 0, null));
+                    continue;
+                }
+            }
+            else if (row.MediaId is not { } id)
             {
                 report.Rows.Add(new(row.Line, null, name, null, LegacyRowOutcome.Invalid, 0, "Row has no numeric mediaid."));
                 continue;
             }
-
-            if (!seen.Add(mediaId))
+            else if (!seen.Add(id))
             {
-                report.Rows.Add(new(row.Line, mediaId, name, null, LegacyRowOutcome.Invalid, 0, "Duplicate mediaid in manifest."));
+                report.Rows.Add(new(row.Line, id, name, null, LegacyRowOutcome.Invalid, 0, "Duplicate mediaid in manifest."));
+                continue;
+            }
+            else if (imported.Contains(id) || (name is not null && importedPaths.Contains(LegacyRedirectController.LegacyUploadPrefix + name)))
+            {
+                report.Rows.Add(new(row.Line, id, name, null, LegacyRowOutcome.AlreadyImported, 0, null));
                 continue;
             }
 
-            if (imported.Contains(mediaId))
-            {
-                report.Rows.Add(new(row.Line, mediaId, name, null, LegacyRowOutcome.AlreadyImported, 0, null));
-                continue;
-            }
-
+            var mediaId = row.MediaId;
             if (name is null)
             {
                 report.Rows.Add(new(row.Line, mediaId, null, null, LegacyRowOutcome.Invalid, 0, $"Unrecognised filepath '{row.FilePath}'; expected ~/UploadMediaFiles/<name>."));
@@ -159,7 +177,7 @@ public sealed partial class LegacyImporter(
     }
 
     private async Task<LegacyRowResult> ImportRowAsync(
-        LegacyRow row, int mediaId, string legacyName, string sourcePath, string ownerId, TimeZoneInfo? zone, bool dryRun, CancellationToken ct)
+        LegacyRow row, int? mediaId, string legacyName, string sourcePath, string ownerId, TimeZoneInfo? zone, bool dryRun, CancellationToken ct)
     {
         var extension = Path.GetExtension(legacyName).ToLowerInvariant();
         var known = FileTypePolicy.TryGet(extension, out var type);
@@ -219,7 +237,7 @@ public sealed partial class LegacyImporter(
                 await store.DeleteAsync(key, CancellationToken.None);
             }
 
-            logger.LogWarning(ex, "Legacy row {MediaId} ({Name}) failed to import.", mediaId, legacyName);
+            logger.LogWarning(ex, "Legacy file {Name} (mediaid {MediaId}) failed to import.", legacyName, mediaId);
             return new(row.Line, mediaId, legacyName, displayName, LegacyRowOutcome.Failed, 0, ex.Message);
         }
     }

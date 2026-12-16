@@ -3,7 +3,7 @@ services:
     image: ghcr.io/dawoodali09/trunk:${TRUNK_TAG:-latest}
     build: .
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${TRUNK_PORT:-8080}:8080"
     volumes:
       # Named volume by default; set TRUNK_DATA to a host folder (e.g. E:/Trunk/data) to keep uploads on a bigger disk.
       - ${TRUNK_DATA:-trunk-data}:/app/App_Data
@@ -35,6 +35,18 @@ services:
       interval: 10s
       retries: 12
       start_period: 20s
+
+  # Dedicated Cloudflare Tunnel for Trunk only (D-022). Enabled with `--profile tunnel`.
+  # In the Zero Trust dashboard the public hostname must point to http://trunk:8080 (the compose service), not localhost.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run
+    profiles: ["tunnel"]
+    environment:
+      TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}"
+    depends_on:
+      - trunk
+    restart: unless-stopped
 
 volumes:
   trunk-data:

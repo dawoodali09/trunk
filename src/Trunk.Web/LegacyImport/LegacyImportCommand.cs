@@ -4,7 +4,7 @@ using System.Text;
 namespace Trunk.Web.LegacyImport;
 
 /// <summary>
-/// <c>dotnet Trunk.Web.dll import-legacy --manifest &lt;csv&gt; --files &lt;dir&gt; --owner &lt;email|username&gt; [--dry-run] [--report &lt;csv&gt;] [--timezone &lt;id&gt;]</c>
+/// <c>dotnet Trunk.Web.dll import-legacy --files &lt;dir&gt; --owner &lt;email|username&gt; [--manifest &lt;csv&gt;] [--dry-run] [--report &lt;csv&gt;] [--timezone &lt;id&gt;]</c>
 /// </summary>
 public static class LegacyImportCommand
 {
@@ -15,7 +15,7 @@ public static class LegacyImportCommand
     public const int CompletedWithProblems = 2;
 
     public const string Usage =
-        "Usage: import-legacy --manifest <MediaFiles.csv> --files <UploadMediaFiles dir> --owner <email|username> [--dry-run] [--report <report.csv>] [--timezone <IANA id>]";
+        "Usage: import-legacy --files <UploadMediaFiles dir> --owner <email|username> [--manifest <MediaFiles.csv>] [--dry-run] [--report <report.csv>] [--timezone <IANA id>]";
 
     public static bool IsInvocation(string[] args) => args.Length > 0 && string.Equals(args[0], Name, StringComparison.OrdinalIgnoreCase);
 
@@ -89,9 +89,9 @@ public static class LegacyImportCommand
             }
         }
 
-        if (manifest is null || files is null || owner is null)
+        if (files is null || owner is null)
         {
-            error = "--manifest, --files and --owner are required.";
+            error = "--files and --owner are required.";
             return false;
         }
 
@@ -106,7 +106,7 @@ public static class LegacyImportCommand
 
         await output.WriteLineAsync(report.DryRun ? "DRY RUN — nothing was written." : "Import finished.");
         await output.WriteLineAsync($"Owner:              {report.OwnerEmail}");
-        await output.WriteLineAsync($"Manifest rows:      {report.Rows.Count}");
+        await output.WriteLineAsync($"Rows:               {report.Rows.Count}");
         if (report.DryRun)
         {
             await output.WriteLineAsync($"Would import:       {report.Count(LegacyRowOutcome.WouldImport)} ({Size(report.Bytes(LegacyRowOutcome.WouldImport))})");

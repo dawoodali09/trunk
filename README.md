@@ -64,7 +64,7 @@ dotnet test Trunk.sln --collect "XPlat Code Coverage"
 $env:TRUNK_TEST_POSTGRES = "Host=localhost;Port=5432;Username=postgres;Password=..."; dotnet test Trunk.sln   # same suite on PostgreSQL
 ```
 
-192 tests cover first-run setup, sign-in, lockout, rate limiting, disabled users, CSRF on forms and the API, chunked upload round trips and range requests, type/size/quota limits, cross-user isolation, admin quotas, reset/unlock/delete, file search, filters and sorting (including wildcard characters and safe return links), legacy redirects, the legacy importer (CSV parsing, dry run, idempotent re-runs, path traversal, bad rows), security headers and public-page wording. CI runs them on every pull request, once on SQLite and once on PostgreSQL 18 (each test app gets its own throw-away database and real migrations).
+196 tests cover first-run setup, sign-in, lockout, rate limiting, disabled users, CSRF on forms and the API, chunked upload round trips and range requests, type/size/quota limits, cross-user isolation, admin quotas, reset/unlock/delete, file search, filters and sorting (including wildcard characters and safe return links), legacy redirects, the legacy importer (CSV parsing, folder-only mode, dry run, idempotent re-runs, path traversal, bad rows), security headers and public-page wording. CI runs them on every pull request, once on SQLite and once on PostgreSQL 18 (each test app gets its own throw-away database and real migrations).
 
 ## Configuration
 
@@ -93,7 +93,7 @@ docker compose up -d        # app on 127.0.0.1:8080, PostgreSQL 18 in a sibling 
 docker compose exec trunk cat /app/App_Data/setup-token.txt
 ```
 
-The app only listens on loopback; publish it through a Cloudflare Tunnel (`trunk.appitome.au → http://localhost:8080`). Data lives in the `trunk-data` (files, keys, setup token) and `trunk-db` (PostgreSQL) volumes — back up both. Database backup: `docker compose exec -T db pg_dump -U trunk -Fc -f /tmp/trunk.dump trunk` then `docker compose cp db:/tmp/trunk.dump <backup folder>`. Production deployment, CD from GHCR, backups and the legacy data migration are run by the operations agent per `communication.md`.
+The app only listens on loopback (`TRUNK_PORT`, default 8080). Publish it with the dedicated tunnel container: create a tunnel named `trunk` in Cloudflare Zero Trust, put its token in `.env` as `CLOUDFLARE_TUNNEL_TOKEN`, add the public hostname `trunk.appitome.au → http://trunk:8080`, then run `docker compose --profile tunnel up -d` (D-022). Data lives in the `trunk-data` (files, keys, setup token) and `trunk-db` (PostgreSQL) volumes — back up both. Database backup: `docker compose exec -T db pg_dump -U trunk -Fc -f /tmp/trunk.dump trunk` then `docker compose cp db:/tmp/trunk.dump <backup folder>`. Production deployment, CD from GHCR, backups and the legacy data migration are run by the operations agent per `communication.md`.
 
 ## Legacy app
 

@@ -200,3 +200,28 @@ Format: **Context** → **Decision** → **Consequences**. Owner = Dawood; Lead 
   - The database uses about 100 MB of RAM instead of at least 2 GB. There are no licence or size limits, and the image is about 80 MB.
   - `.env` needs `POSTGRES_PASSWORD` instead of `MSSQL_SA_PASSWORD`.
   - A later major PostgreSQL upgrade needs a dump and restore (`pg_dump` / `pg_restore`), not just a new image tag.
+## D-021 Legacy import without the legacy database
+*2026-12-17 · accepted · extends D-018*
+
+- **Context:** There is no SQL Server licence, and Donk's host check found no SQL Server instance, so the legacy `FileUploadDB` may not be reachable. Each stored file name already carries the original name and the upload time (`<name>_<yyyyMMddHHmmss>.<ext>`).
+- **Decision:**
+  - `--manifest` is optional. Without it, every file directly inside `UploadMediaFiles/` is imported. The display name is the stored name with its stamp removed, and the upload date comes from the stamp (`Pacific/Auckland`), else from the file time. Sub-folders are ignored.
+  - Without a manifest, the identity is the legacy path (`~/UploadMediaFiles/<name>`). Re-runs skip files whose path is already imported. A manifest run also skips paths that a folder-only run already imported, so switching modes never duplicates.
+  - Manifest mode is unchanged, and still preferred when the database is reachable.
+- **Consequences:**
+  - Folder-only imports have no `LegacyId`. Names the user typed differently from the stored name (rare) come back as the stored name.
+  - Files the old app never listed are imported too, which is no data loss. The owner can delete them afterwards.
+
+## D-022 Dedicated Cloudflare Tunnel container for Trunk
+*2026-12-17 · accepted*
+
+- **Context:** The host already runs six tunnels through one Windows `cloudflared` service. Trunk must not change them (D-012).
+- **Decision:**
+  - Trunk gets its own remotely managed tunnel named `trunk`, run by a `cloudflare/cloudflared` container (`tunnel` service, compose profile `tunnel`). The token is in `.env` as `CLOUDFLARE_TUNNEL_TOKEN`, never committed.
+  - The public hostname `trunk.appitome.au` points to `http://trunk:8080`, the compose service name on the compose network, not `localhost`.
+  - The app's port stays bound to loopback (`TRUNK_PORT`, default 8080), for local checks only.
+  - `ReverseProxy:KnownNetworks` already trusts the Docker range `172.16.0.0/12`, so `CF-Connecting-IP` and `X-Forwarded-Proto: https` from the tunnel container are honoured: client IPs for rate limits, and secure cookies.
+- **Consequences:**
+  - Starting, stopping or rolling back Trunk never touches the other tunnels.
+  - Cutover of `fu.dawoodali.co.nz` is a second public hostname on the same `trunk` tunnel (D-013, `GO D7.n`).
+  - The Cloudflare zone must not apply Rocket Loader or "Cache Everything" to the Trunk hostnames. Rocket Loader breaks the CSP, and caching would serve one user's pages to another.

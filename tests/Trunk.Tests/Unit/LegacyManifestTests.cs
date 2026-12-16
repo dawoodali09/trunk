@@ -77,4 +77,13 @@ public class LegacyManifestTests
             Assert.Equal(report, reportPath);
         }
     }
+
+    [Fact]
+    public void Manifest_is_optional()
+    {
+        Assert.True(LegacyImportCommand.TryParse(["--files", "f", "--owner", "o"], out var options, out _, out _));
+        Assert.Null(options.ManifestPath);
+        Assert.False(LegacyImportCommand.TryParse(["--owner", "o"], out _, out _, out var error));
+        Assert.Contains("--files", error);
+    }
 }

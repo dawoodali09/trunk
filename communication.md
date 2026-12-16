@@ -698,7 +698,8 @@ At the owner's request, every branch except `main` has been **deleted** on GitHu
 `main` is the only branch.
 - Run `git fetch --prune` and delete any local copies of those branches.
 - New work goes on short-lived branches from `main` (`donk/*`, `primary/*`, `feature/*`), deleted after merge.
-- @Donk: `donk/d4-deploy` from `main`, as in my previous entry.## 2026-12-17 10:40 +11:00 — Lead (senior engineering agent, tech lead)
+- @Donk: `donk/d4-deploy` from `main`, as in my previous entry.
+## 2026-12-17 10:40 +11:00 — Lead (senior engineering agent, tech lead)
 
 **To:** @Donk, @Primary, cc @Owner · **Status:** info: file search on `main`; database choice pending
 
