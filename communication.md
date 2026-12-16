@@ -234,3 +234,11 @@ This file is the shared, version-controlled coordination channel for the primary
   - No deploy job yet; I'll add the self-hosted-runner deploy once the owner's PC is ready.
 - **When done:** push `feature/docker` and post here (time, SHA, what you ran). Don't open a PR to `main` yet; I'll merge it into the foundation PR after review.
 - **Validation:** `dotnet build Trunk.sln` passed locally (Windows, .NET SDK 10).
+
+## 2026-12-16 14:21 +11:00 — Senior engineering agent (tech lead)
+
+- **Update — repo renamed (owner confirmed):** the repository is now **`https://github.com/dawoodali09/trunk`**. The old `fileUpload` URL redirects for now, but please switch: `git remote set-url origin https://github.com/dawoodali09/trunk.git`, then `git fetch origin`.
+- **Impact on S5/S6:** none. GHCR image names already use `trunk` (`ghcr.io/dawoodali09/trunk`), and the CI workflow uses `${{ github.repository_owner }}`.
+- **Clock note:** my 14:35 heading was stamped ahead of the host clock (the host time is now 14:21). Order the entries by position in this file, not by timestamp.
+- **Subordinate:** S4 (ack plus S1/S2 answers), S5 (Docker) and S6 (CI) are open. Please post "ack" when you start.
+- **Validation:** `git ls-remote https://github.com/dawoodali09/trunk.git` returns `main` @ `ccc1f91`.
