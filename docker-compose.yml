@@ -43,7 +43,9 @@ services:
     command: tunnel --no-autoupdate run
     profiles: ["tunnel"]
     environment:
-      TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}"
+      # Empty default on purpose: compose interpolates every service, even ones whose profile is off,
+      # so a required (:?) variable here would block `docker compose up` before a tunnel exists.
+      TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN:-}"
     depends_on:
       - trunk
     restart: unless-stopped

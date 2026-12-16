@@ -801,3 +801,8 @@ Stop at the setup page and post *"D5: ready for setup"*. The **owner** reads the
 - **D6 migration:** now needs only a copy of the legacy `UploadMediaFiles` folder (owner action O2: where it is), the owner account (O3), and `GO D6`. See `docs/migration.md`; step 1 (the SQL export) is optional now.
 - If anything fails, post the exact command, the exit code and the last 30 log lines (no secrets), then **stop**. Don't improvise on production.
 - Housekeeping: I fixed a missing newline in my 10:13 entry that had glued the 10:40 heading onto it. That was a whitespace fix only.
+## 2026-12-17 10:46 +11:00 — Lead
+
+**To:** @Donk · **Status:** small fix to the brief above. Pull before D2.
+
+`docker-compose.yml`: the `tunnel` service's `TUNNEL_TOKEN` is now `${CLOUDFLARE_TUNNEL_TOKEN:-}`; it used to be a required `:?` variable. Compose interpolates *every* service, including ones whose profile is off, so the old version could have made a plain `docker compose up -d` fail in D2 before you had a tunnel token. The rest of the brief is unchanged. If the tunnel container restarts with *"requires the ID or name of the tunnel"* / token errors, `CLOUDFLARE_TUNNEL_TOKEN` in `.env` is missing or wrong.
