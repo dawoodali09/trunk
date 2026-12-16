@@ -33,9 +33,11 @@ src/Trunk.Web/            The application
   Controllers/            Pages (Home, Account, Files, Setup, admin Users, legacy redirects) and /api/uploads
   Services/               Upload sessions, file library, file store, quotas, file-type policy, setup, user admin
   Data/                   DbContext, initializer, SQL Server migrations
+  LegacyImport/           import-legacy command (legacy MediaFiles + UploadMediaFiles -> Trunk)
   Views/, wwwroot/        Razor views, site.css, site.js, uploads.js, brand assets
 tests/Trunk.Tests/        Integration tests (in-memory host, temp SQLite) and unit tests
 docs/decisions.md         Architecture decision log
+docs/migration.md         Legacy data migration runbook
 Dockerfile, docker-compose.yml, .env.example
 .github/workflows/ci.yml  Build, test, publish image to GHCR on main
 UploadPlayVideoFile/      Legacy MVC 5 app (to be retired after migration)
@@ -60,7 +62,7 @@ dotnet test Trunk.sln
 dotnet test Trunk.sln --collect "XPlat Code Coverage"
 ```
 
-102 tests cover first-run setup, sign-in, lockout, rate limiting, disabled users, CSRF on forms and the API, chunked upload round trips and range requests, type/size/quota limits, cross-user isolation, admin quotas, reset/unlock/delete, legacy redirects, security headers and public-page wording. CI runs them on every pull request.
+136 tests cover first-run setup, sign-in, lockout, rate limiting, disabled users, CSRF on forms and the API, chunked upload round trips and range requests, type/size/quota limits, cross-user isolation, admin quotas, reset/unlock/delete, legacy redirects, the legacy importer (CSV parsing, dry run, idempotent re-runs, path traversal, bad rows), security headers and public-page wording. CI runs them on every pull request.
 
 ## Configuration
 
@@ -93,7 +95,7 @@ The app only listens on loopback; publish it through a Cloudflare Tunnel (`trunk
 
 ## Legacy app
 
-`UploadPlayVideoFile/` is the original ASP.NET MVC 5 / .NET Framework 4.7.2 app (`fu.dawoodali.co.nz`). It is kept only until its files and records are imported into Trunk; old URLs (`/media-files`, `/Home/*`, `/about-us`, `/contact-us`, `/UploadMediaFiles/{name}`) redirect to their Trunk equivalents. Do not deploy it: it contains known security issues listed in `KT.md`, and any credentials in its history must be treated as compromised and rotated.
+`UploadPlayVideoFile/` is the original ASP.NET MVC 5 / .NET Framework 4.7.2 app (`fu.dawoodali.co.nz`). It is kept only until its files and records are imported into Trunk with the `import-legacy` command; see [`docs/migration.md`](docs/migration.md). Old URLs (`/media-files`, `/Home/*`, `/about-us`, `/contact-us`, `/UploadMediaFiles/{name}`) redirect to their Trunk equivalents. Do not deploy it: it contains known security issues listed in `KT.md`, and any credentials in its history must be treated as compromised and rotated.
 
 ## Licence
 

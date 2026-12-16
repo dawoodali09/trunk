@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using Trunk.Web.Data;
 using Trunk.Web.Domain;
 using Trunk.Web.Infrastructure;
+using Trunk.Web.LegacyImport;
 using Trunk.Web.Options;
 using Trunk.Web.Services;
 using Microsoft.AspNetCore.Antiforgery;
@@ -15,7 +16,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
-var builder = WebApplication.CreateBuilder(args);
+// Maintenance commands take their own flags, which the configuration command-line provider would misread.
+var isImport = LegacyImportCommand.IsInvocation(args);
+var builder = WebApplication.CreateBuilder(isImport ? [] : args);
 var services = builder.Services;
 
 services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.Section)
@@ -129,6 +132,7 @@ services.AddSingleton<SetupService>();
 services.AddScoped<UploadService>();
 services.AddScoped<FileLibraryService>();
 services.AddScoped<UserAdminService>();
+services.AddScoped<LegacyImporter>();
 services.AddHostedService<UploadCleanupService>();
 
 var app = builder.Build();
@@ -157,6 +161,12 @@ app.MapControllerRoute(
     .WithStaticAssets();
 
 await DatabaseInitializer.InitializeAsync(app.Services);
+if (isImport)
+{
+    Environment.ExitCode = await LegacyImportCommand.RunAsync(app.Services, args, Console.Out);
+    return;
+}
+
 await app.RunAsync();
 
 static bool IsApi(HttpContext ctx) => ctx.Request.Path.StartsWithSegments("/api");

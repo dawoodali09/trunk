@@ -156,3 +156,20 @@ Format: **Context** → **Decision** → **Consequences**. Owner = Dawood; Lead 
   - Unit tests cover the pure policies.
   - A security fix lands only together with a test that fails without it.
 - **Consequences:** The suite runs in about 20 s locally and in CI, with no external services.
+
+## D-018 Legacy import tool
+*2026-12-16 · accepted*
+
+- **Decision:**
+  - `import-legacy` is a sub-command of the Trunk app itself (`dotnet Trunk.Web.dll import-legacy …`, or `docker compose run trunk import-legacy …`), not a separate tool. It reuses the same configuration, database, file store and file-type policy, and it does not start the web server.
+  - Input is a CSV export of `MediaFiles` plus a read-only snapshot of `UploadMediaFiles/`. Trunk never connects to the legacy database.
+  - Rows are matched by `mediaid`. Re-runs skip rows already imported, so the same command works for rehearsal and cutover.
+  - Only plain file names directly inside `UploadMediaFiles/` are accepted. Sub-folders, `..` and other paths are rejected.
+  - Types that are not on the allow-list are imported as download-only (`application/octet-stream`) instead of being dropped, so no legacy data is lost. Quotas are not enforced during import.
+  - Upload dates come from the `_yyyyMMddHHmmss` name stamp read as `Pacific/Auckland`, else from the file time.
+  - Each row is committed on its own. A failed row removes its partial copy and is retried on the next run.
+  - Exit codes: `0` ok, `2` finished with problem rows, `1` fatal.
+- **Consequences:**
+  - All migrated files belong to one nominated account.
+  - Files on disk that are not in the manifest are reported but not imported. The old app never showed them.
+  - The runbook is in `docs/migration.md`.
