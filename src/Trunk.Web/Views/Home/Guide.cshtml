@@ -1,0 +1,90 @@
+@inject IOptions<StorageOptions> Storage
+@{
+    ViewData["Title"] = "How it works";
+    var brand = BrandOptions.Value;
+    var maxSize = QuotaPolicy.Format(Storage.Value.MaxFileSizeBytes);
+}
+
+<div class="page-header">
+    <h2>How it works</h2>
+    <p>A short guide to using @brand.Name on your computer or phone.</p>
+</div>
+
+<nav class="content-card toc" aria-label="On this page">
+    <strong>On this page</strong>
+    <ol>
+        <li><a href="#sign-in">Signing in</a></li>
+        <li><a href="#upload">Uploading files</a></li>
+        <li><a href="#manage">Viewing, downloading and deleting</a></li>
+        <li><a href="#storage">Your storage quota</a></li>
+        <li><a href="#account">Keeping your account safe</a></li>
+        <li><a href="#admins">For administrators</a></li>
+        <li><a href="#help">Troubleshooting</a></li>
+    </ol>
+</nav>
+
+<section id="sign-in" class="content-card">
+    <h3>1. Signing in</h3>
+    <p>Accounts are created by your administrator; there is no public sign-up. Use the email address (or username) and the temporary password they gave you, then <a asp-controller="Account" asp-action="ChangePassword">choose your own password</a> straight away.</p>
+    <p>Tick <em>Keep me signed in</em> only on a device you trust. After 5 wrong passwords the account locks for 15 minutes.</p>
+</section>
+
+<section id="upload" class="content-card">
+    <h3>2. Uploading files</h3>
+    <ol class="steps">
+        <li>Open <strong>My files</strong>.</li>
+        <li><strong>On a computer:</strong> drag files onto the upload area, or click it to browse. <strong>On a phone or tablet:</strong> tap the upload area to choose photos, videos or documents.</li>
+        <li>Each file shows a progress bar. You can upload several files at once, up to @maxSize each.</li>
+        <li>Keep the page open until every file shows <em>Complete</em>. Your list then refreshes automatically.</li>
+    </ol>
+    <p class="text-muted">Only the supported file types below are accepted; anything else is rejected before upload starts.</p>
+    <partial name="_SupportedTypes" />
+</section>
+
+<section id="manage" class="content-card">
+    <h3>3. Viewing, downloading and deleting</h3>
+    <ul>
+        <li><strong>Preview:</strong> MP4, WebM and MOV videos play in the page. Images and PDFs open in a new tab.</li>
+        <li><strong>Download:</strong> use the download button on any file to save the original.</li>
+        <li><strong>Delete:</strong> use the bin button and confirm. Deleting is permanent and cannot be undone.</li>
+    </ul>
+</section>
+
+<section id="storage" class="content-card">
+    <h3>4. Your storage quota</h3>
+    <p>Your administrator sets how much space your account can use. The meter at the top of <strong>My files</strong> shows your usage. If an upload would take you over the limit it is refused before it starts; delete some files or ask your administrator for more space.</p>
+</section>
+
+<section id="account" class="content-card">
+    <h3>5. Keeping your account safe</h3>
+    <ul>
+        <li>Use a long, unique password (at least 12 characters). A passphrase of several words works well.</li>
+        <li>Always <strong>log out</strong> on shared computers.</li>
+        <li>Your files are private to your account. Nobody else signing in to @brand.Name can see them.</li>
+    </ul>
+</section>
+
+<section id="admins" class="content-card">
+    <h3>6. For administrators</h3>
+    <ul>
+        <li><strong>First run:</strong> when there are no accounts, the server writes a one-time setup token to its data folder. Open <code>/setup</code>, paste the token and create the first administrator. The token is deleted afterwards, and setup can never run again.</li>
+        <li><strong>Create users:</strong> go to <strong>Users &rarr; New user</strong>. Enter the email, display name and a temporary password, choose whether they are an administrator, and set their <strong>storage quota</strong> (system default, unlimited or a custom size in GB).</li>
+        <li><strong>Manage users:</strong> change the details, role or quota, disable an account (this signs the user out within a minute), reset a password or unlock a locked account.</li>
+        <li><strong>Safeguards:</strong> you can't disable or demote yourself, and there must always be at least one active administrator.</li>
+    </ul>
+</section>
+
+<section id="help" class="content-card">
+    <h3>7. Troubleshooting</h3>
+    <dl class="faq">
+        <dt>My upload stopped part-way.</dt>
+        <dd>Short network drops are retried automatically. If it still fails, upload the file again; unfinished uploads are cleaned up automatically after 24 hours.</dd>
+        <dt>"This upload would exceed your storage quota."</dt>
+        <dd>Delete files you no longer need, or ask your administrator to raise your quota.</dd>
+        <dt>"File type not allowed."</dt>
+        <dd>Only the types listed above are accepted. Zip the file first if you need to store something else.</dd>
+        <dt>I'm locked out.</dt>
+        <dd>Wait 15 minutes, or ask your administrator to unlock the account or reset your password.</dd>
+    </dl>
+    <p>Still stuck? <a asp-controller="Home" asp-action="Contact">Contact us</a>.</p>
+</section>

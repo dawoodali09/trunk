@@ -1,155 +1,102 @@
-# File Manager - ASP.NET MVC File Upload Application
+# Trunk
 
-A powerful web-based file upload and management application built with ASP.NET MVC 5. Supports large file uploads up to 500MB with chunked upload technology that bypasses CDN limits.
+**Keeps everything.** A private, self-hosted file vault for videos, photos, documents and archives — with large resumable uploads, per-user storage quotas and an admin console. Public site: `trunk.appitome.au`.
+
+Trunk replaces the legacy ASP.NET MVC 5 "File Manager" in [`UploadPlayVideoFile/`](UploadPlayVideoFile/) (see [Legacy app](#legacy-app)). Design decisions are recorded in [`docs/decisions.md`](docs/decisions.md); project context is in `KT.md` and team coordination in `communication.md` on `main`.
 
 ## Features
 
-- **Large File Uploads**: Upload files up to 500MB with chunked transfer technology
-- **CDN Compatible**: Works seamlessly with Cloudflare and other CDNs using 5MB chunk uploads
-- **Drag & Drop**: Modern drag-and-drop interface for easy file uploads
-- **Real-time Progress**: Visual progress bar with percentage tracking
-- **Multiple File Types**: Support for various file formats:
-  - **Videos**: MP4, AVI, MOV, WMV, MKV, WebM, FLV
-  - **Documents**: PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX
-  - **Images**: JPG, JPEG, PNG, GIF, BMP, WebP
-  - **Archives**: ZIP, RAR, 7Z, TAR, GZ
-- **File Preview**: In-browser preview for videos and images
-- **File Management**: Download and delete uploaded files
-- **Responsive Design**: Works on desktop and mobile devices
+- **Large uploads that survive Cloudflare** — files are sent in 5 MB chunks (2 files and 3 chunks in parallel, automatic retry with backoff), up to 500 MB per file by default.
+- **Private by default** — every file belongs to one account; other users (including by guessing IDs) get 404.
+- **Preview and stream** — in-browser video/image playback with HTTP range requests; PDFs open in a tab; everything else downloads.
+- **Storage quotas** — admins choose *system default*, *unlimited* or a *custom GB* quota per user when creating or editing them; uploads over quota are refused before any data is sent.
+- **Admin console** — create, search, edit, disable, unlock, reset password and delete users (deleting requires typing the user's email and removes their files).
+- **Mobile-friendly** UI and honest public pages: features, guide, about, contact, terms and privacy.
+- **Same file types as before** — video (MP4, WebM, MOV, AVI, WMV, MKV, FLV), images (JPG, PNG, GIF, BMP, WebP), documents (PDF, Office, TXT, CSV) and archives (ZIP, RAR, 7Z, TAR, GZ). MIME types are decided by the server, never the browser.
 
-## Technology Stack
+### Security
 
-- ASP.NET MVC 5
-- .NET Framework 4.7.2
-- Entity Framework 6
-- SQL Server
-- Bootstrap 3.4
-- jQuery 3.4
+- ASP.NET Core Identity: 12+ character passphrases, lockout after 5 failures (15 min), rate-limited sign-in and setup, generic login errors.
+- No default or hard-coded admin: the first administrator is created at `/setup` with a one-time token written to `App_Data/setup-token.txt` on the server (deleted once used; `/setup` then returns 404).
+- Antiforgery on every form and API call (`X-CSRF-TOKEN` header), Secure/HttpOnly/SameSite cookies, strict CSP with no inline script or style, HSTS, `nosniff`, frame and referrer policies.
+- Disabled users lose their session within a minute (security-stamp validation).
+- Uploads stored outside the web root under random names; client file names are sanitised and only used for display/download.
 
-## Installation
+## Tech stack
 
-### Prerequisites
+ASP.NET Core 10 MVC · EF Core 10 · ASP.NET Core Identity · SQL Server 2022 (production) / SQLite (development and tests) · vanilla JS + CSS (no framework) · xUnit + `WebApplicationFactory` · Docker Compose · GitHub Actions + GHCR · Cloudflare Tunnel.
 
-- Visual Studio 2019 or later
-- .NET Framework 4.7.2
-- SQL Server (any edition)
-- IIS or IIS Express
+## Repository layout
 
-### Setup Steps
+```
+src/Trunk.Web/            The application
+  Controllers/            Pages (Home, Account, Files, Setup, admin Users, legacy redirects) and /api/uploads
+  Services/               Upload sessions, file library, file store, quotas, file-type policy, setup, user admin
+  Data/                   DbContext, initializer, SQL Server migrations
+  LegacyImport/           import-legacy command (legacy MediaFiles + UploadMediaFiles -> Trunk)
+  Views/, wwwroot/        Razor views, site.css, site.js, uploads.js, brand assets
+tests/Trunk.Tests/        Integration tests (in-memory host, temp SQLite) and unit tests
+docs/decisions.md         Architecture decision log
+docs/migration.md         Legacy data migration runbook
+Dockerfile, docker-compose.yml, .env.example
+.github/workflows/ci.yml  Build, test, publish image to GHCR on main
+UploadPlayVideoFile/      Legacy MVC 5 app (to be retired after migration)
+```
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/your-username/file-upload-mvc.git
-   cd file-upload-mvc
-   ```
+## Run locally
 
-2. **Configure the database connection**
+Requires the .NET 10 SDK (any newer SDK works; `global.json` rolls forward).
 
-   Update the connection string in `UploadPlayVideoFile/Web.config`:
-   ```xml
-   <connectionStrings>
-     <add name="TestingDBEntities"
-          connectionString="metadata=res://*/Models.MediaModel.csdl|res://*/Models.MediaModel.ssdl|res://*/Models.MediaModel.msl;provider=System.Data.SqlClient;provider connection string=&quot;Data Source=YOUR_SERVER;Initial Catalog=FileUploadDB;User Id=YOUR_USER;Password=YOUR_PASSWORD;MultipleActiveResultSets=True;TrustServerCertificate=True;App=EntityFramework&quot;"
-          providerName="System.Data.EntityClient" />
-   </connectionStrings>
-   ```
+```powershell
+dotnet run --project src/Trunk.Web          # Development: SQLite at src/Trunk.Web/App_Data/trunk-dev.db
+```
 
-3. **Create the database**
+On first start the console prints the path of the setup token. Open `/setup`, paste the token and create the administrator. Everything the app writes lives in `src/Trunk.Web/App_Data/` (git-ignored).
 
-   Run the SQL script in `UploadPlayVideoFile/App_Data/SetupDatabase.sql` on your SQL Server:
-   ```bash
-   sqlcmd -S YOUR_SERVER -U YOUR_USER -P YOUR_PASSWORD -i "UploadPlayVideoFile/App_Data/SetupDatabase.sql"
-   ```
+To run against SQL Server LocalDB instead, use `--environment Production` with `Security__RequireSecureCookies=false` for plain HTTP; production cookies are Secure-only and expect `X-Forwarded-Proto: https` from the proxy.
 
-4. **Build and run**
-   ```bash
-   msbuild UploadPlayVideoFile.sln /p:Configuration=Release
-   ```
+## Tests
 
-   Or open in Visual Studio and press F5.
+```powershell
+dotnet test Trunk.sln
+dotnet test Trunk.sln --collect "XPlat Code Coverage"
+```
+
+136 tests cover first-run setup, sign-in, lockout, rate limiting, disabled users, CSRF on forms and the API, chunked upload round trips and range requests, type/size/quota limits, cross-user isolation, admin quotas, reset/unlock/delete, legacy redirects, the legacy importer (CSV parsing, dry run, idempotent re-runs, path traversal, bad rows), security headers and public-page wording. CI runs them on every pull request.
 
 ## Configuration
 
-### File Size Limits
+Settings live in `appsettings.json` and can be overridden with environment variables (`Section__Key`).
 
-The application is configured for 500MB uploads. To modify, update `Web.config`:
+| Setting | Default | Meaning |
+|---|---|---|
+| `ConnectionStrings:Default` | LocalDB `Trunk` | Database connection |
+| `Database:Provider` | `SqlServer` | `SqlServer` (migrations) or `Sqlite` (created on start) |
+| `Storage:RootPath` / `TempPath` | `App_Data/files`, `App_Data/uploads-tmp` | Stored files and in-progress chunks |
+| `Storage:MaxFileSizeBytes` | 524288000 (500 MB) | Per-file limit |
+| `Storage:ChunkSizeBytes` | 5242880 (5 MB) | Chunk size (≤ 16 MB; keep under Cloudflare's 100 MB body limit) |
+| `Storage:UserQuotaBytes` | 53687091200 (50 GB) | System default quota; `0` = unlimited |
+| `Storage:MaxConcurrentSessionsPerUser` | 6 | Parallel upload sessions per user |
+| `Setup:TokenPath` | `App_Data/setup-token.txt` | One-time setup token location |
+| `Security:RequireSecureCookies` | `true` | Secure-only cookies |
+| `Security:AuthRequestsPerMinute` | 10 | Sign-in/setup attempts per IP per minute |
+| `ReverseProxy:ForwardedForHeader`, `ReverseProxy:KnownNetworks` | — | Trusted proxy (e.g. `CF-Connecting-IP`) |
+| `Brand:*` | Trunk / Appitome | Name, tagline, host, contact details shown on public pages |
 
-```xml
-<!-- maxRequestLength is in KB -->
-<httpRuntime maxRequestLength="512000" executionTimeout="7200" />
+## Deploy (Docker)
 
-<!-- maxAllowedContentLength is in bytes -->
-<requestLimits maxAllowedContentLength="524288000" />
+```powershell
+copy .env.example .env      # set MSSQL_SA_PASSWORD; optionally TRUNK_DATA=E:/Trunk/data
+docker compose up -d        # app on 127.0.0.1:8080, SQL Server in a sibling container
+docker compose exec trunk cat /app/App_Data/setup-token.txt
 ```
 
-### Cloudflare Configuration
+The app only listens on loopback; publish it through a Cloudflare Tunnel (`trunk.appitome.au → http://localhost:8080`). Data lives in the `trunk-data` (files, keys, setup token) and `trunk-sql` volumes — back up both. Production deployment, CD from GHCR, backups and the legacy data migration are run by the operations agent per `communication.md`.
 
-The application uses chunked uploads (5MB chunks) to bypass Cloudflare's upload limits. This works automatically for files over 50MB.
+## Legacy app
 
-**Alternative**: Set your upload subdomain to "DNS only" (grey cloud) in Cloudflare to bypass the proxy entirely.
+`UploadPlayVideoFile/` is the original ASP.NET MVC 5 / .NET Framework 4.7.2 app (`fu.dawoodali.co.nz`). It is kept only until its files and records are imported into Trunk with the `import-legacy` command; see [`docs/migration.md`](docs/migration.md). Old URLs (`/media-files`, `/Home/*`, `/about-us`, `/contact-us`, `/UploadMediaFiles/{name}`) redirect to their Trunk equivalents. Do not deploy it: it contains known security issues listed in `KT.md`, and any credentials in its history must be treated as compromised and rotated.
 
-## Project Structure
+## Licence
 
-```
-UploadPlayVideoFile/
-├── App_Data/
-│   ├── SetupDatabase.sql    # Database setup script
-│   └── Temp/                # Temporary chunk storage
-├── Content/
-│   └── Site.css             # Application styles
-├── Controllers/
-│   └── HomeController.cs    # Main controller with upload logic
-├── Models/
-│   ├── MediaFile.cs         # File entity model
-│   └── MediaModel.edmx      # Entity Framework model
-├── Views/
-│   ├── Home/
-│   │   ├── Index.cshtml     # Home page
-│   │   ├── MediaFiles.cshtml# Upload page
-│   │   ├── About.cshtml     # About page
-│   │   └── Contact.cshtml   # Contact page
-│   └── Shared/
-│       └── _Layout.cshtml   # Master layout
-├── UploadMediaFiles/        # Uploaded files storage
-└── Web.config               # Application configuration
-```
-
-## API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/media-files` | Display uploaded files |
-| POST | `/Home/MediaFiles` | Upload a file (standard) |
-| POST | `/Home/InitializeChunkedUpload` | Start chunked upload |
-| POST | `/Home/UploadChunk` | Upload a file chunk |
-| POST | `/Home/CompleteChunkedUpload` | Finalize chunked upload |
-| POST | `/Home/DeleteFile` | Delete a file |
-
-## Usage
-
-1. Navigate to the application URL
-2. Click "Get Started" or go to the Files page
-3. Drag and drop files onto the upload area, or click to browse
-4. Monitor upload progress in real-time
-5. View, download, or delete uploaded files
-
-## Security Features
-
-- CSRF protection with anti-forgery tokens
-- File type validation (whitelist approach)
-- Sanitized file names to prevent path traversal
-- Unique file names with timestamps
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+No licence has been chosen yet; all rights reserved by the owner until one is added.

@@ -1,0 +1,51 @@
+@{
+    ViewData["Title"] = "Contact";
+    var brand = BrandOptions.Value;
+}
+
+<div class="page-header">
+    <h2>Contact us</h2>
+    <p>Get in touch about support, your account or your privacy.</p>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <section class="content-card h-100">
+            <h3>Get support</h3>
+            <p>Questions about @brand.Name, or need help with your account? Your administrator can reset passwords, unlock accounts and change quotas. For anything else, contact us:</p>
+            <div class="contact-info">
+                <div class="contact-item">
+                    <div class="contact-icon" aria-hidden="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                    </div>
+                    <div><strong>Email</strong><a href="mailto:@brand.ContactEmail">@brand.ContactEmail</a></div>
+                </div>
+                <div class="contact-item">
+                    <div class="contact-icon" aria-hidden="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                    </div>
+                    <div><strong>Location</strong><span>@brand.Location</span></div>
+                </div>
+                <div class="contact-item">
+                    <div class="contact-icon" aria-hidden="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                    </div>
+                    <div><strong>Business hours</strong><span>@brand.SupportHours</span></div>
+                </div>
+            </div>
+            <p class="text-muted small mt-3">Please don't email passwords or other secrets. We will never ask for your password.</p>
+        </section>
+    </div>
+    <div class="col-md-6">
+        <section class="content-card h-100">
+            <h3>Quick links</h3>
+            <div class="quick-links">
+                <a class="quick-link" asp-controller="Files" asp-action="Index"><span>Upload files</span></a>
+                <a class="quick-link" asp-controller="Home" asp-action="Guide"><span>How it works</span></a>
+                <a class="quick-link" asp-controller="Home" asp-action="Features"><span>Features</span></a>
+                <a class="quick-link" asp-controller="Home" asp-action="Privacy"><span>Privacy policy and data requests</span></a>
+                <a class="quick-link" asp-controller="Home" asp-action="About"><span>About @brand.Name</span></a>
+            </div>
+        </section>
+    </div>
+</div>

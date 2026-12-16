@@ -1,0 +1,158 @@
+@model FilesIndexViewModel
+@{
+    ViewData["Title"] = "My files";
+    var files = Model.Files;
+    var unlimited = Model.QuotaBytes == 0;
+    var percent = unlimited ? 0 : Math.Min(100, Model.UsedBytes * 100.0 / Model.QuotaBytes);
+    var accept = string.Join(",", Model.AllowedExtensions);
+}
+
+<div class="page-header">
+    <h2>My files</h2>
+    <p>Upload, preview, download and delete your files. Only you can see them.</p>
+
+    <section class="storage-meter" aria-label="Storage used">
+        @if (unlimited)
+        {
+            <small><strong>@QuotaPolicy.Format(Model.UsedBytes)</strong> used · no storage limit on your account</small>
+        }
+        else
+        {
+            <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@((int)percent)" aria-label="Storage used">
+                <span data-width="@percent.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)"></span>
+            </div>
+            <small><strong>@QuotaPolicy.Format(Model.UsedBytes)</strong> of @QuotaPolicy.Format(Model.QuotaBytes) used (@percent.ToString("0")%)</small>
+        }
+    </section>
+</div>
+
+<div class="upload-section">
+    <div id="dropZone" class="drop-zone" role="button" tabindex="0" aria-describedby="dropHelp"
+         data-max-bytes="@Model.MaxFileSizeBytes" data-extensions="@accept">
+        <div class="drop-zone-content">
+            <div class="upload-icon" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+            </div>
+            <h3><span class="drag-hint">Drag &amp; drop files here</span><span class="tap-hint">Tap to choose files</span></h3>
+            <p class="drag-hint">or click to browse</p>
+            <p id="dropHelp" class="file-types">Videos, PDFs, documents, images and archives · up to @QuotaPolicy.Format(Model.MaxFileSizeBytes) each</p>
+            <input type="file" id="fileInput" class="file-input" multiple accept="@accept" aria-label="Choose files to upload" />
+        </div>
+    </div>
+
+    <div id="uploadQueue" class="upload-queue hidden" aria-live="polite">
+        <h4>Upload queue</h4>
+        <div id="uploadList"></div>
+    </div>
+</div>
+
+<div class="files-section">
+    <div class="section-header">
+        <h2>Your files</h2>
+        <span class="file-count">@files.TotalCount @(files.TotalCount == 1 ? "file" : "files")</span>
+    </div>
+
+    @if (files.TotalCount == 0)
+    {
+        <div class="empty-state">
+            <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path>
+                <polyline points="13 2 13 9 20 9"></polyline>
+            </svg>
+            <h3>No files uploaded yet</h3>
+            <p>Add files above to get started.</p>
+        </div>
+    }
+    else
+    {
+        <div class="files-grid">
+            @foreach (var file in files.Items)
+            {
+                var ext = file.Extension.TrimStart('.').ToUpperInvariant();
+                <article class="file-card">
+                    <div class="file-preview">
+                        @if (file.Kind == FileKind.Video)
+                        {
+                            <video controls preload="metadata" playsinline>
+                                <source src="@Url.Action("Content", "Files", new { id = file.Id })" type="@file.ContentType" />
+                                Your browser can't play this video. Download it instead.
+                            </video>
+                        }
+                        else if (file.Kind == FileKind.Image && FileTypePolicy.TryGet(file.Extension, out var info) && info.InlineSafe)
+                        {
+                            <img src="@Url.Action("Content", "Files", new { id = file.Id })" alt="@file.DisplayName" loading="lazy" />
+                        }
+                        else
+                        {
+                            <div class="file-icon @(file.Extension == ".pdf" ? "pdf" : null)" aria-hidden="true">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                </svg>
+                                <span>@ext</span>
+                            </div>
+                        }
+                    </div>
+                    <div class="file-info">
+                        <h4 class="file-name" title="@file.DisplayName">@file.DisplayName</h4>
+                        <div class="file-meta">
+                            <span>@QuotaPolicy.Format(file.SizeBytes)</span>
+                            <span class="file-type">@ext</span>
+                            <span><time datetime="@file.UploadedUtc.ToString("o")">@file.UploadedUtc.ToString("d MMM yyyy")</time></span>
+                        </div>
+                    </div>
+                    <div class="file-actions">
+                        @if (file.Kind == FileKind.Document && file.Extension == ".pdf")
+                        {
+                            <a class="btn-action" asp-action="Content" asp-route-id="@file.Id" target="_blank" rel="noopener" title="Open">
+                                <span class="label">Open</span>
+                            </a>
+                        }
+                        <a class="btn-action btn-download" asp-action="Download" asp-route-id="@file.Id" title="Download @file.DisplayName">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            <span class="label">Download</span>
+                        </a>
+                        <form method="post" asp-action="Delete" asp-route-id="@file.Id" data-confirm="Delete @file.DisplayName? This can't be undone.">
+                            <button type="submit" class="btn-action btn-delete" title="Delete @file.DisplayName">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <polyline points="3 6 5 6 21 6"></polyline>
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                </svg>
+                                <span class="label">Delete</span>
+                            </button>
+                        </form>
+                    </div>
+                </article>
+            }
+        </div>
+
+        @if (files.TotalPages > 1)
+        {
+            <nav class="pager" aria-label="Pages">
+                @if (files.HasPrevious)
+                {
+                    <a asp-action="Index" asp-route-page="@(files.Page - 1)" rel="prev">&larr; Newer</a>
+                }
+                <span class="current" aria-current="page">Page @files.Page of @files.TotalPages</span>
+                @if (files.HasNext)
+                {
+                    <a asp-action="Index" asp-route-page="@(files.Page + 1)" rel="next">Older &rarr;</a>
+                }
+            </nav>
+        }
+    }
+</div>
+
+<partial name="_SupportedTypes" />
+
+@section Scripts {
+    <script src="~/js/uploads.js" asp-append-version="true"></script>
+}

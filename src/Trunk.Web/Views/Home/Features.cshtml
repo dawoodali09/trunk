@@ -1,0 +1,48 @@
+@inject IOptions<StorageOptions> Storage
+@{
+    ViewData["Title"] = "Features";
+    var brand = BrandOptions.Value;
+    var maxSize = QuotaPolicy.Format(Storage.Value.MaxFileSizeBytes);
+    var chunk = QuotaPolicy.Format(Storage.Value.ChunkSizeBytes);
+}
+
+<div class="page-header">
+    <h2>Features</h2>
+    <p>What @brand.Name does today, and what's on the way. We only list something as available once it ships.</p>
+</div>
+
+<section class="content-card" aria-labelledby="available">
+    <h3 id="available"><span class="status-pill status-live">Available now</span> Uploading and managing files</h3>
+    <ul class="feature-list">
+        <li><strong>Large uploads, up to @maxSize per file.</strong> Files are sent in @chunk chunks, with up to three at a time and automatic retries, so a dropped connection doesn't mean starting again from zero.</li>
+        <li><strong>Drag and drop or tap to choose.</strong> Upload several files at once and see per-file progress (percentage and chunks).</li>
+        <li><strong>Preview in the browser.</strong> Play MP4, WebM and MOV videos and view images and PDFs without downloading them.</li>
+        <li><strong>Download and delete.</strong> Deleting asks for confirmation first and removes both the file and its stored content.</li>
+        <li><strong>Integrity check.</strong> A SHA-256 checksum is recorded for every completed upload, and the assembled size is verified against what was announced.</li>
+    </ul>
+
+    <h3><span class="status-pill status-live">Available now</span> Accounts and security</h3>
+    <ul class="feature-list">
+        <li><strong>Private by default.</strong> Each file belongs to one account and is only served to that account after sign-in. Requests for someone else's file get "not found".</li>
+        <li><strong>Administrator-managed accounts.</strong> There is no public sign-up. An administrator creates each account, sets its role and storage quota, and can disable it, reset its password or unlock it.</li>
+        <li><strong>Storage quotas.</strong> Each account has a quota (the system default, a custom amount or unlimited), and the Files page shows how much you've used.</li>
+        <li><strong>Sign-in protection.</strong> Passwords of at least 12 characters, stored only as salted hashes. Accounts lock for 15 minutes after 5 failed attempts, and sign-in attempts are rate-limited.</li>
+        <li><strong>Encrypted in transit.</strong> All traffic uses HTTPS. Cookies are HTTP-only and secure, and every change request carries an anti-forgery token.</li>
+    </ul>
+</section>
+
+<section class="content-card" aria-labelledby="coming">
+    <h3 id="coming"><span class="status-pill status-soon">Coming soon</span> On the roadmap</h3>
+    <p class="text-muted">These are planned but <strong>not available yet</strong>. This page will be updated as each one ships.</p>
+    <ul class="feature-list">
+        <li><strong>Search and filters</strong> by name, type, date, category and tag.</li>
+        <li><strong>Folders, categories and tags.</strong></li>
+        <li><strong>Public files and expiring share links</strong> that you can revoke at any time.</li>
+        <li><strong>Optional AI organisation.</strong> Suggested categories and tags using your own AI provider key (for example OpenAI, Anthropic or Azure OpenAI). It will be off by default, and nothing will be sent to a provider until you turn it on and confirm what is shared.</li>
+    </ul>
+</section>
+
+<section class="supported-section" aria-labelledby="types-title">
+    <h2 id="types-title" class="section-title">Supported file types</h2>
+    <partial name="_SupportedTypes" />
+</section>

@@ -1,0 +1,32 @@
+@model UserQuotaFormBase
+@{
+    var defaultLabel = Model.DefaultQuotaBytes == 0 ? "unlimited" : QuotaPolicy.Format(Model.DefaultQuotaBytes);
+}
+<fieldset class="form-group quota-fieldset">
+    <legend>@Html.DisplayNameFor(m => m.QuotaMode)</legend>
+    <label class="radio-label">
+        <input type="radio" asp-for="QuotaMode" value="@QuotaMode.Default" />
+        <span>System default <small class="text-muted">(@defaultLabel)</small></span>
+    </label>
+    <label class="radio-label">
+        <input type="radio" asp-for="QuotaMode" value="@QuotaMode.Unlimited" />
+        <span>Unlimited</span>
+    </label>
+    <label class="radio-label">
+        <input type="radio" asp-for="QuotaMode" value="@QuotaMode.Custom" />
+        <span>Custom</span>
+    </label>
+    <div class="quota-custom" data-show-when="QuotaMode=Custom">
+        <label asp-for="QuotaGb"></label>
+        <input asp-for="QuotaGb" class="form-control" type="number" min="0.01" step="0.01" inputmode="decimal" />
+        <span asp-validation-for="QuotaGb" class="text-danger"></span>
+    </div>
+    <div class="form-text">Uploads that would take the user over their quota are refused. Existing files are never deleted when you lower a quota.</div>
+</fieldset>
+
+<div class="form-group">
+    <label class="checkbox-label">
+        <input asp-for="IsAdmin" />
+        <span>@Html.DisplayNameFor(m => m.IsAdmin) <small class="text-muted">(can manage users and quotas)</small></span>
+    </label>
+</div>

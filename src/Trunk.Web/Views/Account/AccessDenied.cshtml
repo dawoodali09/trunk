@@ -1,0 +1,17 @@
+@{
+    ViewData["Title"] = "Access denied";
+}
+
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="auth-icon"><img src="~/img/trunk-mark.svg" alt="" width="40" height="40" /></div>
+            <h1>Access denied</h1>
+            <p>Your account doesn't have permission to open that page.</p>
+        </div>
+        <a class="btn-brand w-100 d-block text-center" asp-controller="Files" asp-action="Index">Go to my files</a>
+        <div class="auth-footer">
+            <p>Think you should have access? Contact your administrator.</p>
+        </div>
+    </div>
+</div>

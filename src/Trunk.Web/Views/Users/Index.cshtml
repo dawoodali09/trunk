@@ -1,0 +1,80 @@
+@model UserListViewModel
+@{
+    ViewData["Title"] = "Users";
+    var users = Model.Users;
+}
+
+<div class="page-header page-header-actions">
+    <div>
+        <h2>Users</h2>
+        <p>Create accounts, set storage quotas and manage access.</p>
+    </div>
+    <a class="btn-hero" asp-action="Create">Add user</a>
+</div>
+
+<form method="get" asp-action="Index" class="search-form" role="search">
+    <label for="q" class="visually-hidden">Search users</label>
+    <input id="q" name="q" type="search" value="@Model.Search" class="form-control" placeholder="Search by email, username or name" />
+    <button type="submit" class="btn-action">Search</button>
+    @if (!string.IsNullOrEmpty(Model.Search))
+    {
+        <a class="btn-action" asp-action="Index">Clear</a>
+    }
+</form>
+
+@if (users.TotalCount == 0)
+{
+    <div class="empty-state">
+        <h3>No users found</h3>
+        <p>@(string.IsNullOrEmpty(Model.Search) ? "Add the first user to get started." : "Try a different search.")</p>
+    </div>
+}
+else
+{
+    <div class="user-list">
+        @foreach (var u in users.Items)
+        {
+            var unlimited = u.EffectiveQuotaBytes == 0;
+            var percent = unlimited ? 0 : Math.Min(100, u.UsedBytes * 100.0 / u.EffectiveQuotaBytes);
+            <a class="user-row" asp-action="Edit" asp-route-id="@u.Id">
+                <div class="user-main">
+                    <strong>@u.DisplayName</strong>
+                    @if (u.Id == Model.CurrentUserId) { <span class="status-pill">You</span> }
+                    @if (u.IsAdmin) { <span class="status-pill admin">Admin</span> }
+                    @if (u.IsDisabled) { <span class="status-pill danger">Disabled</span> }
+                    @if (u.IsLockedOut) { <span class="status-pill warning">Locked</span> }
+                    <span class="user-sub">@u.Email@(u.UserName != u.Email ? $" · {u.UserName}" : "")</span>
+                </div>
+                <div class="user-usage">
+                    @if (unlimited)
+                    {
+                        <small>@QuotaPolicy.Format(u.UsedBytes) used · unlimited</small>
+                    }
+                    else
+                    {
+                        <div class="storage-meter compact">
+                            <div class="meter"><span data-width="@percent.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)"></span></div>
+                        </div>
+                        <small>@QuotaPolicy.Format(u.UsedBytes) of @QuotaPolicy.Format(u.EffectiveQuotaBytes)@(u.StorageQuotaBytes is null ? " (default)" : "")</small>
+                    }
+                    <small class="text-muted">@u.FileCount @(u.FileCount == 1 ? "file" : "files") · last sign-in @(u.LastSignInUtc?.ToString("d MMM yyyy") ?? "never")</small>
+                </div>
+            </a>
+        }
+    </div>
+
+    @if (users.TotalPages > 1)
+    {
+        <nav class="pager" aria-label="Pages">
+            @if (users.HasPrevious)
+            {
+                <a asp-action="Index" asp-route-q="@Model.Search" asp-route-page="@(users.Page - 1)" rel="prev">&larr; Previous</a>
+            }
+            <span class="current" aria-current="page">Page @users.Page of @users.TotalPages</span>
+            @if (users.HasNext)
+            {
+                <a asp-action="Index" asp-route-q="@Model.Search" asp-route-page="@(users.Page + 1)" rel="next">Next &rarr;</a>
+            }
+        </nav>
+    }
+}

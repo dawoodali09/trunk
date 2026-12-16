@@ -1,0 +1,101 @@
+@inject IOptions<StorageOptions> Storage
+@{
+    ViewData["Title"] = "Privacy policy";
+    var brand = BrandOptions.Value;
+}
+
+<div class="page-header">
+    <h2>Privacy policy</h2>
+    <p>Last updated @brand.PoliciesUpdated</p>
+</div>
+
+<article class="content-card legal">
+    <p class="lead-summary"><strong>In short:</strong> we collect only what is needed to run your account and store your files. We use no analytics, advertising or tracking cookies, and we never sell or share your data for marketing. Your files are private to your account unless you choose otherwise.</p>
+
+    <nav aria-label="Sections">
+        <ol class="toc-inline">
+            <li><a href="#who">Who we are</a></li>
+            <li><a href="#collect">What we collect</a></li>
+            <li><a href="#use">How we use it</a></li>
+            <li><a href="#cookies">Cookies</a></li>
+            <li><a href="#share">Who can see it</a></li>
+            <li><a href="#ai">AI features</a></li>
+            <li><a href="#store">Storage and security</a></li>
+            <li><a href="#retain">How long we keep it</a></li>
+            <li><a href="#rights">Your rights</a></li>
+            <li><a href="#changes">Changes</a></li>
+        </ol>
+    </nav>
+
+    <h3 id="who">1. Who we are</h3>
+    <p>@brand.Name (<code>@brand.PublicHost</code>) is operated by <strong>@brand.OperatorName</strong>. For privacy questions or requests, email <a href="mailto:@brand.ContactEmail">@brand.ContactEmail</a>.</p>
+    <p>We handle personal information in line with the Australian Privacy Principles (<em>Privacy Act 1988</em> (Cth)) and the New Zealand <em>Privacy Act 2020</em>.</p>
+
+    <h3 id="collect">2. What we collect</h3>
+    <ul>
+        <li><strong>Account details</strong> your administrator enters: email address, username, display name, role and storage quota.</li>
+        <li><strong>Sign-in data:</strong> your password, stored only as a salted one-way hash (we can't read it), the time you last signed in, and failed-attempt counters used for lockout.</li>
+        <li><strong>Your files and their details:</strong> the content you upload plus its name, type, size, upload time and a SHA-256 checksum.</li>
+        <li><strong>Technical data:</strong> your IP address and basic request details, processed to deliver pages, limit repeated sign-in attempts and investigate errors or abuse.</li>
+    </ul>
+    <p>We don't collect payment details, location, contacts or device identifiers, and we don't build profiles of you.</p>
+
+    <h3 id="use">3. How we use it</h3>
+    <ul>
+        <li>To sign you in and keep your account secure.</li>
+        <li>To store, show and deliver your files back to you, and to enforce your storage quota.</li>
+        <li>To keep the service running, fix problems and protect against misuse.</li>
+        <li>To reply when you contact us.</li>
+    </ul>
+    <p>We don't use your data for advertising, and we don't sell, rent or trade it.</p>
+
+    <h3 id="cookies">4. Cookies</h3>
+    <p>We use only <strong>strictly necessary</strong> cookies, so there is no cookie banner:</p>
+    <div class="table-responsive">
+        <table class="table table-sm">
+            <thead><tr><th scope="col">Cookie</th><th scope="col">Purpose</th><th scope="col">Duration</th></tr></thead>
+            <tbody>
+                <tr><td><code>.Trunk.Auth</code></td><td>Keeps you signed in.</td><td>8 hours (renewed while active), or longer if you choose "Keep me signed in".</td></tr>
+                <tr><td><code>.Trunk.Af</code></td><td>Anti-forgery protection, so other sites can't submit actions as you.</td><td>Browser session.</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p>We don't use analytics, advertising, social-media or other third-party tracking cookies or scripts.</p>
+
+    <h3 id="share">5. Who can see your data</h3>
+    <ul>
+        <li><strong>Other users can't see your files.</strong> Every file is tied to your account, and the app refuses requests for it from anyone else.</li>
+        <li><strong>Administrators</strong> can see and manage account details (name, email, role, quota, status) and your storage totals (number of files and space used). The app gives them no way to open your files.</li>
+        <li><strong>The operator</strong> runs the server and, like any hosting provider, has technical access to the stored data. That access is used only to keep the service running, restore it after a failure or meet a legal obligation.</li>
+        <li><strong>Service providers:</strong> traffic passes through <strong>Cloudflare</strong>, which provides the secure connection and network protection and processes request data such as IP addresses to do so. We use no other third-party processors today.</li>
+        <li><strong>Legal requirements:</strong> we disclose information only when the law requires it.</li>
+    </ul>
+
+    <h3 id="ai">6. AI features</h3>
+    <p>AI-assisted organisation is <strong>not available yet</strong>. When it launches it will be <strong>off by default</strong> and will use an AI provider and API key that <em>you</em> choose. Before anything is sent we will show exactly what would be shared (for example a file's name and type, or an excerpt of its text) and ask for your consent. You will be able to turn it off at any time. Your API key will be stored encrypted and never shown back in full or written to logs. This section will be updated before the feature goes live.</p>
+
+    <h3 id="store">7. Storage and security</h3>
+    <ul>
+        <li>All traffic uses HTTPS, and cookies are marked secure and HTTP-only.</li>
+        <li>Files are stored outside the public web folder and served only to their owner after sign-in.</li>
+        <li>Passwords are hashed, sign-in attempts are rate-limited, and accounts lock after repeated failures.</li>
+        <li>Files are stored on infrastructure operated by @brand.OperatorName. They are <strong>not end-to-end encrypted</strong>, so please don't upload anything you would not trust the operator to hold.</li>
+    </ul>
+    <p>No system is perfectly secure. If a breach affects your personal information and is likely to cause serious harm, we will notify you and the relevant regulator as the law requires.</p>
+
+    <h3 id="retain">8. How long we keep it</h3>
+    <ul>
+        <li><strong>Files</strong> are kept until you or an administrator delete them. Deleting a file removes it from the app straight away.</li>
+        <li><strong>Unfinished uploads</strong> are removed automatically after 24 hours of inactivity.</li>
+        <li><strong>Accounts</strong> are kept until an administrator removes them. Removing an account also deletes its files.</li>
+        <li><strong>Server logs</strong> are kept only as long as needed for security and troubleshooting.</li>
+        <li>If backups are kept, deleted data may remain in them until those backups expire.</li>
+    </ul>
+
+    <h3 id="rights">9. Your rights</h3>
+    <p>You can ask to access the personal information we hold about you, have it corrected, or have your account and files deleted. Email <a href="mailto:@brand.ContactEmail">@brand.ContactEmail</a>; we will respond within 30 days. You can download your own files at any time from <strong>My files</strong>.</p>
+    <p>If you're not satisfied with our response, you can complain to the Office of the Australian Information Commissioner (oaic.gov.au) or the New Zealand Privacy Commissioner (privacy.org.nz).</p>
+
+    <h3 id="changes">10. Changes to this policy</h3>
+    <p>If we change how we handle your information, for example when AI features launch, we will update this page and the "last updated" date before the change takes effect.</p>
+</article>

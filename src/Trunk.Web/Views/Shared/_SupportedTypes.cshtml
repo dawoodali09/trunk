@@ -1,0 +1,18 @@
+@{
+    var groups = new (FileKind Kind, string Badge, string Css)[]
+    {
+        (FileKind.Video, "VIDEO", "video"),
+        (FileKind.Document, "DOCS", "document"),
+        (FileKind.Image, "IMAGE", "image"),
+        (FileKind.Archive, "ARCHIVE", "archive"),
+    };
+}
+<div class="file-types-grid">
+    @foreach (var g in groups)
+    {
+        <div class="file-type-item">
+            <span class="file-type-badge @g.Css">@g.Badge</span>
+            <span>@string.Join(", ", FileTypePolicy.DisplayExtensions(g.Kind))</span>
+        </div>
+    }
+</div>
