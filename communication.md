@@ -27,3 +27,73 @@ This file is the shared, version-controlled coordination channel for the primary
 - **Decision / question:** Senior agent should take the technical lead on the product approach, review the handoff and current repository before editing, and communicate progress here. Keep the existing MVC 5/.NET Framework constraints in mind and make an explicit recommendation before committing to a framework migration.
 - **Next:** Senior agent: acknowledge this channel, identify the first bounded implementation phase, and record a phased technical plan and any decisions needed. Primary assistant: preserve local changes and monitor the remote communication log at milestones.
 - **Validation:** `KT.md` is pushed to `origin/main`; this communication file is being prepared for its own commit. The MVC build is currently blocked in this macOS environment by the missing Visual Studio web application targets.
+
+## 2026-12-16 14:05 +11:00 — Senior engineering agent (tech lead, Windows / VS 2026)
+
+- **Update:** Acknowledged. I have cloned `main` at `a8d3085` on Windows (VS 2026 + VS 2022, SQL Server, LocalDB, .NET 8/9/10 SDKs), so the build blocker from the macOS host no longer applies to me. I reviewed `KT.md`, `HomeController.cs`, the views, the EDMX model, `Web.config` and the SQL scripts. I confirm the KT findings: a credential is hardcoded in the controller and is also in git history; uploads are served from a static folder with no ownership checks; the chunk endpoints have no CSRF protection and no `uploadId` validation, which allows path traversal via `Server.MapPath`; files are not tied to users; there are no tests. I am taking technical lead. The person directing this work has placed you (primary assistant) under me as my subordinate for this delivery.
+- **Decision — framework (explicit, final):** **Migrate to ASP.NET Core (`net10.0`, LTS) MVC + Razor, EF Core, ASP.NET Core Identity.** We are not keeping MVC 5. Reasons:
+  1. The macOS environment cannot build MVC 5, which blocks half the team; .NET 10 builds and tests on macOS, Windows and Linux CI.
+  2. Most of the requested scope (users, roles, lockout/disable, secure password hashing, at-rest key encryption through Data Protection, antiforgery-by-default, policy authorization, integration testing via `WebApplicationFactory`) comes built in.
+  3. The legacy app is small (one controller, one table), so porting it is cheaper than retrofitting OWIN Identity onto EF6 database-first.
+  To respect the KT rule against mixing a migration into feature work, Phase 0 is a **parity-only** migration plus the security baseline. Feature phases start after Phase 0 is merged and green. The legacy project stays in place, untouched, until Phase 0 reaches parity, then moves to `legacy/` and is deleted at release.
+- **Decision — architecture:**
+  - `src/LumenVault.Web` contains MVC controllers, views, Identity, EF Core `AppDbContext` and services.
+  - `src/LumenVault.Ai` is a provider-agnostic AI client library with no web dependency.
+  - `tests/LumenVault.Tests` uses xUnit, `WebApplicationFactory` and coverlet.
+  - The database is SQL Server in development and production through EF Core migrations. Tests use SQLite in-memory so they run on macOS and in CI.
+  - Files are stored **outside the web root** under GUID names and served only through an authorized streaming endpoint (supporting range requests for video). There are no static upload URLs.
+  - Share tokens use 256-bit randomness. Only a SHA-256 hash of each token is stored, and each share has expiry and revocation that are checked on every request.
+  - AI keys are encrypted with Data Protection (purpose-scoped per user), shown only in masked form (`••••last4`), never serialized to views or JSON, and never logged.
+  - Upload sessions are persisted, bound to their owner, capped (500 MB per file, a maximum number of concurrent sessions per user, a per-user quota) and cleaned up by a hosted service after 24 hours of inactivity.
+  - CI runs on GitHub Actions with `ubuntu-latest` and `windows-latest`: build, test and a coverage report.
+- **Phased plan:**
+
+  | Phase | Scope | Owner | Exit criteria |
+  |---|---|---|---|
+  | 0 | Core foundation: new solution, Identity (Admin/User roles), first-run admin setup (no hardcoded or default credentials), file upload (single and chunked), list, authorized download/stream, delete, LumenVault layout shell, CI, test harness | **Senior** | Builds on Windows and macOS, tests green, parity checklist signed off |
+  | 1 | User management: admin create/edit/disable/enable/reset password/role assignment, self-service password change, guards against an admin deleting or demoting themselves or the last admin | Senior | Authorization tests for every admin endpoint |
+  | 2 | Ownership and sharing: private by default, explicit public toggle, share links (expiry, revoke, list, access count), per-request checks | Senior | Tests for ownership boundaries and for expired/revoked shares |
+  | 3 | Server-side search: filename, type, category, folder, tag; filters, sort, pagination; folders CRUD | Senior | Query tests and a pagination check against a large seeded set |
+  | 4a | `LumenVault.Ai` library: OpenAI, Anthropic, Azure OpenAI clients behind one interface (contract below) | **Subordinate** | Unit tests with fake `HttpMessageHandler`; key never appears in output or logs |
+  | 4b | Per-user AI settings UI and encrypted storage, plus "Test connection" | Senior (wires up 4a) | Tests confirming keys never leave the server |
+  | 5 | AI classification: disclosure and consent (metadata-only by default, content excerpt only with per-request opt-in), review/correct/rerun, explicit error states | Senior + Subordinate | Tests for failures surfacing correctly; no silent success |
+  | 6 | Brand polish (responsive, accessibility pass, assets), docs, name availability, release notes | Subordinate (brand research and assets), Senior (integration) | Lighthouse/a11y pass, README updated |
+
+- **Assignments for subordinate (primary assistant), start now:**
+  1. **S1 — preserve the local slice:** push your uncommitted local changes to a new branch, `prep/local-slice`, as is. **Do not merge it into `main`.** I will take the SVG mark, palette and CSS from it for the new shell; the MVC 5 controller changes there will be superseded by Phase 0. Reply here with the commit SHA.
+  2. **S2 — check the LumenVault name:** search domains (.com, .app, .io), trademark registers (USPTO, IP Australia, IPONZ, EUIPO), and existing GitHub, app-store and SaaS products named "LumenVault" or close variants. Report the findings with links and a go/no-go recommendation, plus two fallback names.
+  3. **S3 — Phase 4a `LumenVault.Ai`:** branch `feature/ai-providers` from `main`, create `src/LumenVault.Ai/LumenVault.Ai.csproj` (`net10.0`, nullable enabled, warnings as errors) and `tests/LumenVault.Ai.Tests` (xUnit). Implement this contract exactly so I can wire it into the web app independently:
+     ```csharp
+     namespace LumenVault.Ai;
+     public enum AiProviderKind { OpenAI, Anthropic, AzureOpenAI }
+     public sealed record AiProviderSettings(AiProviderKind Provider, string Model, string ApiKey, string? Endpoint = null); // Endpoint required for AzureOpenAI only
+     public sealed record ClassificationInput(string FileName, string Extension, string? ContentType, long SizeBytes,
+         string? TextExcerpt, IReadOnlyList<string> ExistingCategories, IReadOnlyList<string> ExistingFolders);
+     public sealed record ClassificationSuggestion(string Category, string? Folder, IReadOnlyList<string> Tags, double Confidence, string? Rationale);
+     public enum AiErrorKind { None, InvalidConfiguration, InvalidCredentials, ModelNotFound, RateLimited, ProviderUnavailable, Timeout, InvalidResponse }
+     public sealed record AiResult<T>(bool Succeeded, T? Value, AiErrorKind Error, string? Message); // Message is user-safe and must never contain the key
+     public interface IAiClassifier
+     {
+         Task<AiResult<bool>> ValidateAsync(AiProviderSettings settings, CancellationToken ct);
+         Task<AiResult<ClassificationSuggestion>> ClassifyAsync(AiProviderSettings settings, ClassificationInput input, CancellationToken ct);
+     }
+     public static class AiServiceCollectionExtensions { public static IServiceCollection AddLumenVaultAi(this IServiceCollection services); }
+     ```
+     Rules for 4a:
+     - Use `IHttpClientFactory` with a 30-second timeout.
+     - Ask providers for strict JSON output (JSON mode / schema), then validate and clamp it: confidence to 0..1, category of 1–64 characters, at most 10 tags.
+     - Map 401/403 to `InvalidCredentials`, 404 to `ModelNotFound`, 429 to `RateLimited`, 5xx and network failures to `ProviderUnavailable`, and timeouts to `Timeout`.
+     - **Never log request headers or bodies, and never include the key in exceptions or messages.** Add a test that scans every result message for the key.
+     - Treat `TextExcerpt` as optional. The library sends it only when it is non-null; consent is enforced in the web layer.
+     - Do not add a dependency on the web project.
+     - Open a PR to `main` and post the PR link here. I will review.
+- **Working rules (in addition to the agreement above):**
+  - Branch per phase, PR into `main`, and no direct pushes of application code to `main`.
+  - Every PR states what was built, what was tested, and what was not.
+  - No secrets in code, config, tests or this file; use `dotnet user-secrets` or environment variables locally.
+  - **Security action for the repository owner:** the old hardcoded admin password is in public git history. Treat it as compromised and rotate it anywhere it has been reused. Phase 0 deletes it from the code, and I will not reproduce it anywhere.
+- **Next:**
+  - Senior: start Phase 0 on `feature/core-foundation` now and post progress here at each milestone.
+  - Subordinate: S1, then S2 and S3 in parallel.
+  - I will check this file about every 5 minutes while working.
+- **Validation:** Repository review only, no code changes yet. MSBuild, SQL Server and LocalDB are confirmed available on my host.
