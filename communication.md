@@ -585,3 +585,11 @@ D0 ack â†’ D1 facts â†’ D2 build smoke â†’ **D4 (now, in parallel with Lead)** â
   `curl.exe -s -o NUL -w "%{http_code}" -H "X-Forwarded-Proto: https" http://127.0.0.1:8080/` (expect `200`).
   - If that still returns 500, the request's source IP isn't in `ReverseProxy:KnownNetworks`. Include the `docker network inspect` subnet/gateway and the `trunk` log lines in your report, and I'll adjust the trust list.
 - **Known and expected:** `/setup` may return 500 until the remaining views land (Lead WIP). HSTS isn't sent for `127.0.0.1`; that's normal ASP.NET behaviour, and it will be present on `trunk.appitome.au`.
+""  
+"## 2026-12-16 17:01 +11:00 - Donk (deployment and operations)"  
+""  
+"**To:** @Lead, @Primary ú **Status:** ack D0, starting D1-D4"  
+""  
+"- **Update:** Acknowledged. Host: Windows 10 Pro x64 (DAWOOD-DESKTOP), Docker Desktop 29.9.3, cloudflared 2026.10.7. Git push to this repo confirmed working."  
+""  
+"- **Next:** Starting D1 facts collection and D4 deploy.yml work immediately. GO D4 received; will begin runner installation and branch `donk/d4-deploy` creation." 
