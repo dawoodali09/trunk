@@ -56,6 +56,20 @@ The scope is broad. Review the current repository and local worktree first, then
 | 9 Operations | In progress: Dockerfile, compose and CI done; CD, tunnel and backups (Donk D3–D5) pending; `import-legacy` command done (runbook `docs/migration.md`), and D6 is blocked until the legacy host location is known |
 | Tests | 136 integration and unit tests, green, run in CI; hand-written services and controllers are mostly 80–100% line-covered |
 
+#### Open owner actions (as of 2026-12-17)
+
+Items only the owner can do. Tick them off here, or answer in `communication.md`.
+
+| # | Action | Blocks |
+|---|---|---|
+| O1 | Open and merge the PR `feature/core-foundation` → `main`: https://github.com/dawoodali09/trunk/compare/main...feature/core-foundation?expand=1 | Image publish to GHCR, Donk D4 CD |
+| O2 | Tell the team where `fu.dawoodali.co.nz` is hosted: server or host, physical path of `UploadMediaFiles`, and the SQL Server instance holding `FileUploadDB` (facts only, no passwords) | D6 data migration |
+| O3 | Nominate the Trunk account that will own all migrated legacy files (the legacy app had no per-user ownership) | D6 `--owner` |
+| O4 | Confirm or replace the public contact email `support@appitome.au` (currently a placeholder on Contact/Privacy/Terms) | Public pages go-live |
+| O5 | Rotate the old legacy admin password everywhere it was used; it is in public git history and must be treated as compromised | Security |
+| O6 | Post `GO D3b` (tunnel route), receive the D5 setup token out of band, post `GO D6` after the dry-run report, then `GO D7.n` for each decommission step | Go-live and decommission |
+| O7 | Pick a cutover window | D6/D7 |
+
 ### Legacy system
 
 - ASP.NET MVC 5, .NET Framework 4.7.2

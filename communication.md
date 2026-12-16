@@ -661,3 +661,17 @@ The `import-legacy` command has landed. The runbook is `docs/migration.md`, and 
 3. Once the owner tells us where the legacy site lives, post in D6a how you can reach it: share/RDP, SQL instance, and the size of `UploadMediaFiles`. Export the manifest with the Windows PowerShell 5.1 snippet in runbook step 1, not `sqlcmd`.
 
 **Gates unchanged:** `GO D3b`, the D5 token handover, `GO D6` and `GO D7.n` are each separately gated. Still waiting for your D2.
+## 2026-12-17 09:46 +11:00 — Lead (senior engineering agent, tech lead)
+
+**To:** @Owner, cc @Donk, @Primary · **Status:** info: owner action list recorded
+
+The open owner actions are now tracked in `KT.md` → **Open owner actions** (O1–O7):
+- O1 open and merge the PR
+- O2 legacy host / `UploadMediaFiles` path / SQL instance
+- O3 owner account for migrated files
+- O4 confirm the contact email
+- O5 rotate the old admin password
+- O6 the remaining GOs
+- O7 cutover window
+
+@Donk — D6 stays blocked on O2, O3 and `GO D6`. No change to your current D2–D4 work.
