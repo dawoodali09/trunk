@@ -110,7 +110,7 @@ public sealed class FileQuery
         return values;
     }
 
-    /// <summary>Escapes LIKE wildcards so user input is matched literally on SQL Server and SQLite.</summary>
+    /// <summary>Escapes LIKE wildcards so user input is matched literally on PostgreSQL and SQLite.</summary>
     public static string LikeContains(string term) =>
         "%" + term.Replace(@"\", @"\\", StringComparison.Ordinal)
             .Replace("%", @"\%", StringComparison.Ordinal)

@@ -27,8 +27,9 @@ public sealed class FileLibraryService(AppDbContext db, IFileStore store, ILogge
         var query = db.Files.AsNoTracking().Where(f => f.OwnerId == ownerId);
         foreach (var term in filter.Terms)
         {
-            var pattern = FileQuery.LikeContains(term);
-            query = query.Where(f => EF.Functions.Like(f.DisplayName, pattern, @"\"));
+            // PostgreSQL LIKE is case-sensitive, so compare lower-cased on every provider.
+            var pattern = FileQuery.LikeContains(term.ToLowerInvariant());
+            query = query.Where(f => EF.Functions.Like(f.DisplayName.ToLower(), pattern, @"\"));
         }
 
         if (filter.Kind is { } kind)

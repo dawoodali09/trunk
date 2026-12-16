@@ -12,32 +12,32 @@ services:
         condition: service_healthy
     restart: unless-stopped
     environment:
-      ConnectionStrings__Default: "Server=db;Database=Trunk;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;MultipleActiveResultSets=True"
-      Database__Provider: SqlServer
+      ConnectionStrings__Default: "Host=db;Database=trunk;Username=trunk;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      Database__Provider: Postgres
       ReverseProxy__ForwardedForHeader: CF-Connecting-IP
       ReverseProxy__KnownNetworks__0: 172.16.0.0/12
       ReverseProxy__KnownNetworks__1: 127.0.0.1/32
       Brand__PublicHost: trunk.appitome.au
 
   db:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: postgres:18-alpine
     environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}"
-      MSSQL_PID: Express
+      POSTGRES_DB: trunk
+      POSTGRES_USER: trunk
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
     volumes:
-      - trunk-sql:/var/opt/mssql
+      # PostgreSQL 18+ images keep data under /var/lib/postgresql/<major>/docker. Keep it on a named volume:
+      # Windows bind mounts are slow and do not support the file permissions PostgreSQL requires.
+      - trunk-db:/var/lib/postgresql
     restart: unless-stopped
     healthcheck:
-      test:
-        - CMD-SHELL
-        - /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$${MSSQL_SA_PASSWORD}" -Q "SELECT 1" -b
+      test: ["CMD-SHELL", "pg_isready -U trunk -d trunk"]
       interval: 10s
       retries: 12
-      start_period: 30s
+      start_period: 20s
 
 volumes:
   trunk-data:
     name: trunk-data
-  trunk-sql:
-    name: trunk-sql
+  trunk-db:
+    name: trunk-db

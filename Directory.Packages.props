@@ -5,7 +5,7 @@
   <ItemGroup>
 	<!-- Runtime -->
 	<PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
-	<PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
+	<PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
 	<PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
 	<PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
 	<PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.16" />

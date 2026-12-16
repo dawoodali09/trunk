@@ -61,6 +61,6 @@ public sealed class DatabaseOptions
 {
     public const string Section = "Database";
 
-    /// <summary>"SqlServer" (default, uses migrations) or "Sqlite" (local development and tests).</summary>
-    public string Provider { get; set; } = "SqlServer";
+    /// <summary>"Postgres" (default, uses migrations) or "Sqlite" (local development and tests).</summary>
+    public string Provider { get; set; } = "Postgres";
 }

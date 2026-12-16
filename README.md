@@ -25,7 +25,7 @@ Trunk replaces the legacy ASP.NET MVC 5 "File Manager" in [`UploadPlayVideoFile/
 
 ## Tech stack
 
-ASP.NET Core 10 MVC · EF Core 10 · ASP.NET Core Identity · SQL Server 2022 (production) / SQLite (development and tests) · vanilla JS + CSS (no framework) · xUnit + `WebApplicationFactory` · Docker Compose · GitHub Actions + GHCR · Cloudflare Tunnel.
+ASP.NET Core 10 MVC · EF Core 10 · ASP.NET Core Identity · PostgreSQL 18 (production) / SQLite (development and tests) · vanilla JS + CSS (no framework) · xUnit + `WebApplicationFactory` · Docker Compose · GitHub Actions + GHCR · Cloudflare Tunnel.
 
 ## Repository layout
 
@@ -33,7 +33,7 @@ ASP.NET Core 10 MVC · EF Core 10 · ASP.NET Core Identity · SQL Server 2022 (p
 src/Trunk.Web/            The application
   Controllers/            Pages (Home, Account, Files, Setup, admin Users, legacy redirects) and /api/uploads
   Services/               Upload sessions, file library, file store, quotas, file-type policy, setup, user admin
-  Data/                   DbContext, initializer, SQL Server migrations
+  Data/                   DbContext, initializer, PostgreSQL migrations
   LegacyImport/           import-legacy command (legacy MediaFiles + UploadMediaFiles -> Trunk)
   Views/, wwwroot/        Razor views, site.css, site.js, uploads.js, brand assets
 tests/Trunk.Tests/        Integration tests (in-memory host, temp SQLite) and unit tests
@@ -54,16 +54,17 @@ dotnet run --project src/Trunk.Web          # Development: SQLite at src/Trunk.W
 
 On first start the console prints the path of the setup token. Open `/setup`, paste the token and create the administrator. Everything the app writes lives in `src/Trunk.Web/App_Data/` (git-ignored).
 
-To run against SQL Server LocalDB instead, use `--environment Production` with `Security__RequireSecureCookies=false` for plain HTTP; production cookies are Secure-only and expect `X-Forwarded-Proto: https` from the proxy.
+To run against PostgreSQL instead, set `ConnectionStrings__Default=Host=localhost;Database=trunk;Username=trunk;Password=...` and use `--environment Production` with `Security__RequireSecureCookies=false` for plain HTTP; migrations are applied on start. Production cookies are Secure-only and expect `X-Forwarded-Proto: https` from the proxy.
 
 ## Tests
 
 ```powershell
 dotnet test Trunk.sln
 dotnet test Trunk.sln --collect "XPlat Code Coverage"
+$env:TRUNK_TEST_POSTGRES = "Host=localhost;Port=5432;Username=postgres;Password=..."; dotnet test Trunk.sln   # same suite on PostgreSQL
 ```
 
-192 tests cover first-run setup, sign-in, lockout, rate limiting, disabled users, CSRF on forms and the API, chunked upload round trips and range requests, type/size/quota limits, cross-user isolation, admin quotas, reset/unlock/delete, file search, filters and sorting (including wildcard characters and safe return links), legacy redirects, the legacy importer (CSV parsing, dry run, idempotent re-runs, path traversal, bad rows), security headers and public-page wording. CI runs them on every pull request.
+192 tests cover first-run setup, sign-in, lockout, rate limiting, disabled users, CSRF on forms and the API, chunked upload round trips and range requests, type/size/quota limits, cross-user isolation, admin quotas, reset/unlock/delete, file search, filters and sorting (including wildcard characters and safe return links), legacy redirects, the legacy importer (CSV parsing, dry run, idempotent re-runs, path traversal, bad rows), security headers and public-page wording. CI runs them on every pull request, once on SQLite and once on PostgreSQL 18 (each test app gets its own throw-away database and real migrations).
 
 ## Configuration
 
@@ -71,8 +72,8 @@ Settings live in `appsettings.json` and can be overridden with environment varia
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `ConnectionStrings:Default` | LocalDB `Trunk` | Database connection |
-| `Database:Provider` | `SqlServer` | `SqlServer` (migrations) or `Sqlite` (created on start) |
+| `ConnectionStrings:Default` | `Host=localhost;Database=trunk;Username=trunk` | Database connection |
+| `Database:Provider` | `Postgres` | `Postgres` (migrations) or `Sqlite` (created on start; development and tests only) |
 | `Storage:RootPath` / `TempPath` | `App_Data/files`, `App_Data/uploads-tmp` | Stored files and in-progress chunks |
 | `Storage:MaxFileSizeBytes` | 524288000 (500 MB) | Per-file limit |
 | `Storage:ChunkSizeBytes` | 5242880 (5 MB) | Chunk size (≤ 16 MB; keep under Cloudflare's 100 MB body limit) |
@@ -87,12 +88,12 @@ Settings live in `appsettings.json` and can be overridden with environment varia
 ## Deploy (Docker)
 
 ```powershell
-copy .env.example .env      # set MSSQL_SA_PASSWORD; optionally TRUNK_DATA=E:/Trunk/data
-docker compose up -d        # app on 127.0.0.1:8080, SQL Server in a sibling container
+copy .env.example .env      # set POSTGRES_PASSWORD; optionally TRUNK_DATA=E:/Trunk/data
+docker compose up -d        # app on 127.0.0.1:8080, PostgreSQL 18 in a sibling container
 docker compose exec trunk cat /app/App_Data/setup-token.txt
 ```
 
-The app only listens on loopback; publish it through a Cloudflare Tunnel (`trunk.appitome.au → http://localhost:8080`). Data lives in the `trunk-data` (files, keys, setup token) and `trunk-sql` volumes — back up both. Production deployment, CD from GHCR, backups and the legacy data migration are run by the operations agent per `communication.md`.
+The app only listens on loopback; publish it through a Cloudflare Tunnel (`trunk.appitome.au → http://localhost:8080`). Data lives in the `trunk-data` (files, keys, setup token) and `trunk-db` (PostgreSQL) volumes — back up both. Database backup: `docker compose exec -T db pg_dump -U trunk -Fc -f /tmp/trunk.dump trunk` then `docker compose cp db:/tmp/trunk.dump <backup folder>`. Production deployment, CD from GHCR, backups and the legacy data migration are run by the operations agent per `communication.md`.
 
 ## Legacy app
 

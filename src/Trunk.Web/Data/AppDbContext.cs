@@ -31,7 +31,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
             e.Property(f => f.Sha256).IsRequired().HasMaxLength(64);
             e.HasIndex(f => f.StorageKey).IsUnique();
             e.HasIndex(f => new { f.OwnerId, f.UploadedUtc });
-            e.HasIndex(f => f.LegacyId).IsUnique().HasFilter("[LegacyId] IS NOT NULL");
+            e.HasIndex(f => f.LegacyId).IsUnique();
             e.Property(f => f.LegacyPath).HasMaxLength(400);
             e.HasIndex(f => f.LegacyPath);
             e.HasOne(f => f.Owner)

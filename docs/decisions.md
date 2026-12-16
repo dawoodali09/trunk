@@ -13,7 +13,7 @@ Format: **Context** → **Decision** → **Consequences**. Owner = Dawood; Lead 
 - **Consequences:** Cross-platform container image; no shared code with the legacy app. The legacy folder is deleted after migration and decommission (D-013).
 
 ## D-002 SQL Server in production, SQLite for development and tests
-*2026-12-16 · accepted*
+*2026-12-16 · superseded by [D-020](#d-020-postgresql-replaces-sql-server)*
 
 - **Context:** Legacy data is in SQL Server. Developers and CI need a zero-install database.
 - **Decision:** Production uses SQL Server 2022 Express in a sibling container with EF Core migrations (`Data/Migrations`). `Database:Provider=Sqlite` uses `EnsureCreated` for development and tests.
@@ -104,7 +104,7 @@ Format: **Context** → **Decision** → **Consequences**. Owner = Dawood; Lead 
 - **Decision:**
   - CI (GitHub-hosted) builds and tests every PR. On `main` it publishes `ghcr.io/dawoodali09/trunk:{latest,sha-*}`.
   - CD runs `deploy.yml` on a self-hosted runner (`[self-hosted, windows, trunk-prod]`, non-admin account, never runs on PRs). It requires the owner's approval in the `production` environment, gates on `/healthz`, and rolls back to the previous tag on failure.
-  - User files can be moved to a larger disk with `TRUNK_DATA=E:/Trunk/data` (bind mount). SQL Server stays on a named volume for I/O performance.
+  - User files can be moved to a larger disk with `TRUNK_DATA=E:/Trunk/data` (bind mount). SQL Server stays on a named volume for I/O performance. *(D-020: the database is now PostgreSQL, still on a named volume.)*
   - Trunk must not change the existing tunnels or containers on the host.
 - **Consequences:** Deployment needs the PC to be on. Nightly backups of both volumes, plus a tested restore, are part of go-live.
 
@@ -186,4 +186,17 @@ Format: **Context** → **Decision** → **Consequences**. Owner = Dawood; Lead 
 - **Consequences:**
   - No schema change. The existing `(OwnerId, UploadedUtc)` index serves the default order. A full-text index can be added if libraries grow very large.
   - Dates are UTC days. A per-user time zone is a follow-up.
-  - Name search is case-insensitive on both SQL Server (default collation) and SQLite (ASCII only).
+  - Name search is case-insensitive: both sides are lower-cased before `LIKE` (PostgreSQL `LIKE` is case-sensitive; SQLite folds ASCII only).
+## D-020 PostgreSQL replaces SQL Server
+*2026-12-17 · accepted · supersedes D-002*
+
+- **Context:** There is no SQL Server licence. Express is free, but it is capped (10 GB per database, limited CPU and RAM) and needs at least 2 GB of RAM on a laptop shared with other containers. Developer edition may not be used in production. The importer reads a CSV export, so Trunk never needs to talk to the legacy SQL Server. There is no production data yet, so switching costs nothing to migrate.
+- **Decision:**
+  - Production runs **PostgreSQL 18** (`postgres:18-alpine`) in a sibling container through `Npgsql.EntityFrameworkCore.PostgreSQL`, with EF Core migrations (`Data/Migrations`) applied on start. `Database:Provider` accepts `Postgres` or `Sqlite`. Any other value, including the old `SqlServer`, stops startup with a clear error.
+  - The data lives on the named volume `trunk-db`, not on a Windows bind mount. Bind mounts are slow, and PostgreSQL refuses to start on them because of file permissions. Backups use `pg_dump -Fc` and are copied to E:.
+  - SQLite stays for development and tests. CI runs the whole suite twice, on SQLite and on a real PostgreSQL 18 (`TRUNK_TEST_POSTGRES`), and each test app gets its own database and real migrations.
+  - The code stays portable. Name search lower-cases both sides because PostgreSQL `LIKE` is case-sensitive. The unique index on `LegacyId` has no filter, because NULLs never collide on either database. All stored times are UTC, which Npgsql requires for `timestamp with time zone`.
+- **Consequences:**
+  - The database uses about 100 MB of RAM instead of at least 2 GB. There are no licence or size limits, and the image is about 80 MB.
+  - `.env` needs `POSTGRES_PASSWORD` instead of `MSSQL_SA_PASSWORD`.
+  - A later major PostgreSQL upgrade needs a dump and restore (`pg_dump` / `pg_restore`), not just a new image tag.

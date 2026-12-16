@@ -12,7 +12,8 @@ The scope is broad. Review the current repository and local worktree first, then
 - Workspace: `/Volumes/Big Storage/Repos/FileUploads`
 - Primary checkout remote: `https://github.com/dawoodali09/trunk.git`
 - `main` contains the Trunk app: full foundation, Docker, CI, tests, docs and the `import-legacy` migration command. It was merged from `feature/core-foundation` via PR #1 (`3fa80c2`, 2026-12-17), and CI is green, including the GHCR image publish. Branch new work from `main`.
-- Design decisions: `docs/decisions.md` (D-001…D-018); setup, configuration and deploy instructions: `README.md`; legacy migration runbook: `docs/migration.md`.
+- Design decisions: `docs/decisions.md` (D-001…D-020); setup, configuration and deploy instructions: `README.md`; legacy migration runbook: `docs/migration.md`.
+- Database: **PostgreSQL 18** in production (Docker, named volume `trunk-db`), SQLite for development and tests (D-020). SQL Server is no longer used: there is no licence for it.
 - Product name: **Trunk**; tagline: **“Keeps everything.”** Production host: `trunk.appitome.au`.
 - The original MVC application remains in `UploadPlayVideoFile/` as the live legacy system until cutover. It must not be modified in ways that risk regressions.
 - `main` is the only branch. On 2026-12-17, with the owner's approval, all other branches were deleted: `feature/core-foundation` and `feature/docker` (merged), plus the superseded pre-rename branches `feature/lumenvault-user-management` (`3a4a464`) and `prep/local-slice` (`5aa43fd`), which were never merged. New work uses short-lived `feature/*`, `primary/*` or `donk/*` branches from `main`, deleted after merge.
@@ -54,7 +55,7 @@ The scope is broad. Review the current repository and local worktree first, then
 | 7 Upload reliability | Done: per-user sessions, limits, retry, abort, cleanup of abandoned chunks, SHA-256 |
 | 8 Feature parity and mobile | Done: drag/drop multi-upload, progress, 500 MB / 5 MB chunks, legacy whitelist, previews, legacy URL redirects, mobile layout |
 | 9 Operations | In progress: Dockerfile, compose and CI done; CD, tunnel and backups (Donk D3–D5) pending; `import-legacy` command done (runbook `docs/migration.md`), and D6 is blocked until the legacy host location is known |
-| Tests | 192 integration and unit tests, green, run in CI; hand-written services and controllers are mostly 80–100% line-covered |
+| Tests | 192 integration and unit tests, green, run in CI on SQLite and on PostgreSQL 18; hand-written services and controllers are mostly 80–100% line-covered |
 
 #### Open owner actions (as of 2026-12-17)
 
@@ -138,7 +139,7 @@ The legacy database model is a `MediaFiles` table with ID, filename, size in KB 
 
 9. **Public pages and operations**
    - Provide Home, Features, How-to, About, Contact, Privacy Policy and Terms of Use.
-   - Deploy as a non-root Linux container with Docker Compose, SQL Server 2022, persistent volumes and Cloudflare Tunnel.
+   - Deploy as a non-root Linux container with Docker Compose, PostgreSQL 18, persistent volumes and Cloudflare Tunnel.
    - Add GitHub Actions build/test CI and an image-publish workflow; see the current detailed instructions in `communication.md`.
    - Provide an idempotent, dry-run-capable legacy import preserving filenames, assigning ownership, making imported files private, and reporting imported/skipped/missing files.
 

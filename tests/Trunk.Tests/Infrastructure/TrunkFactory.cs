@@ -4,20 +4,26 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Trunk.Web.Domain;
 
 namespace Trunk.Tests.Infrastructure;
 
 /// <summary>
-/// Hosts the real app in memory against a throw-away SQLite database and storage folder.
+/// Hosts the real app in memory against a throw-away database and storage folder.
 /// Runs in a non-Development environment so production error handling and security behaviour apply.
+/// Uses SQLite by default; set <c>TRUNK_TEST_POSTGRES</c> to a server connection string (no database name)
+/// to run against PostgreSQL with real migrations, one database per factory.
 /// </summary>
 public class TrunkFactory : WebApplicationFactory<Program>
 {
     public const string AdminEmail = "admin@example.test";
     public const string Password = "correct horse battery";
 
+    private static readonly string? PostgresServer = Environment.GetEnvironmentVariable("TRUNK_TEST_POSTGRES");
+
     private readonly Dictionary<string, string?> _overrides;
+    private readonly string _postgresDatabase = $"trunk_test_{Guid.NewGuid():N}";
 
     public TrunkFactory() : this(new Dictionary<string, string?>())
     {
@@ -27,6 +33,8 @@ public class TrunkFactory : WebApplicationFactory<Program>
     {
         _overrides = overrides;
     }
+
+    public static bool UsesPostgres => !string.IsNullOrWhiteSpace(PostgresServer);
 
     public string Root { get; } = Path.Combine(Path.GetTempPath(), "trunk-tests", Guid.NewGuid().ToString("N"));
 
@@ -42,8 +50,10 @@ public class TrunkFactory : WebApplicationFactory<Program>
         {
             var settings = new Dictionary<string, string?>
             {
-                ["ConnectionStrings:Default"] = $"Data Source={Path.Combine(Root, "trunk.db")}",
-                ["Database:Provider"] = "Sqlite",
+                ["ConnectionStrings:Default"] = UsesPostgres
+                    ? PostgresConnection(_postgresDatabase)
+                    : $"Data Source={Path.Combine(Root, "trunk.db")}",
+                ["Database:Provider"] = UsesPostgres ? "Postgres" : "Sqlite",
                 ["Storage:RootPath"] = FilesPath,
                 ["Storage:TempPath"] = Path.Combine(Root, "tmp"),
                 ["Storage:ChunkSizeBytes"] = "65536",
@@ -97,6 +107,11 @@ public class TrunkFactory : WebApplicationFactory<Program>
     {
         base.Dispose(disposing);
         SqliteConnection.ClearAllPools();
+        if (UsesPostgres)
+        {
+            DropPostgresDatabase();
+        }
+
         try
         {
             Directory.Delete(Root, recursive: true);
@@ -107,6 +122,19 @@ public class TrunkFactory : WebApplicationFactory<Program>
         catch (UnauthorizedAccessException)
         {
         }
+    }
+
+    private static string PostgresConnection(string database) =>
+        new NpgsqlConnectionStringBuilder(PostgresServer) { Database = database }.ConnectionString;
+
+    private void DropPostgresDatabase()
+    {
+        NpgsqlConnection.ClearAllPools();
+        using var connection = new NpgsqlConnection(PostgresConnection("postgres"));
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"DROP DATABASE IF EXISTS \"{_postgresDatabase}\" WITH (FORCE)";
+        command.ExecuteNonQuery();
     }
 
     private static void AssertSucceeded(IdentityResult result) =>
