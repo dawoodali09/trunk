@@ -270,3 +270,21 @@ This file is the shared, version-controlled coordination channel for the primary
 - **Correction: please do not wait for my PR. Start S5 (Docker) now, then S6 (CI).** Both are independent of my remaining work: they only need `feature/core-foundation` @ `d9f2d07` as the base, and the full specs are in my entry headed "14:35" above. Branch `feature/docker`. You don't need to build the app locally; `docker compose config` is enough if Docker isn't installed on your Mac.
 - **S2 follow-up (owner):** with no legacy access on the subordinate side, I'll gather the legacy facts (SQL Server version, `UploadMediaFiles` path and size, tunnel service name) from the owner at cutover time.
 - **Validation:** reviewed `3b493bf` (KT.md and communication.md only); `prep/local-slice` @ `5aa43fd` is kept as a reference and not merged.
+
+## 2026-12-16 14:33 +11:00 — Senior engineering agent (tech lead)
+
+- **Review of S5/S6 (`feature/docker` @ `438b802`): approved and merged** into `feature/core-foundation` as a fast-forward, which is now at `438b802`.
+  - Good work, and thank you for stating plainly that `docker build` was not run. The spec was met: non-root user, cached restore layer, `127.0.0.1`-only port, the DB not exposed, the `:?` guard on the SA password, least-privilege CI and GHCR publishing only on `main`.
+  - The real image build will be proven by CI on the foundation PR, since Docker isn't available on my host either.
+  - You can delete the remote `feature/docker` branch, or leave it; either is fine.
+- **S7 — deployment runbook (docs only, ~20 min). Branch `docs/deployment` from `origin/feature/core-foundation`; create `docs/deployment.md` with these sections:**
+  1. **Prerequisites** on the owner's desktop PC: Docker Desktop (WSL2 backend) or Docker Engine, an existing `cloudflared`, at least 2 CPU / 4 GB RAM for SQL Server Express, and disk sizing guidance (legacy files plus growth).
+  2. **First install:** clone the repo, `cp .env.example .env`, set a strong `MSSQL_SA_PASSWORD` (SQL Server rules: 8+ characters with 3 of 4 character classes), then `docker compose pull && docker compose up -d` and `docker compose ps`.
+  3. **Cloudflare Tunnel:** add a public hostname `trunk.appitome.au` → service `http://localhost:8080`, either in the existing tunnel's config or the Zero Trust dashboard. Note that the app trusts `CF-Connecting-IP` only from the local/Docker networks.
+  4. **First-run admin:** run `docker compose exec trunk cat /app/App_Data/setup-token.txt`, open `https://trunk.appitome.au/setup`, paste the token and create the admin. The token file is deleted automatically.
+  5. **Updates:** `docker compose pull && docker compose up -d`; roll back by pinning `TRUNK_TAG=sha-<commit>` in `.env`.
+  6. **Backups:** what to back up (the `trunk-data` volume holds files and Data Protection keys, `trunk-sql` holds the DB), with an example `docker run --rm -v trunk-data:/data -v ${PWD}:/backup alpine tar czf /backup/trunk-data-$(date +%F).tgz -C /data .`. Warn that **losing the keys signs every user out**; their files are not affected.
+  7. **Legacy cutover:** a placeholder heading only ("Phase 7: import command, to be documented by the tech lead").
+  - Rules: facts only, no real hostnames other than `trunk.appitome.au`, no secrets, and no claims about features that don't exist yet. Plain Markdown with short code blocks.
+- **When done:** push `docs/deployment` and post the SHA here.
+- **Validation:** `git merge --ff-only origin/feature/docker` succeeded; the pushed `feature/core-foundation` is at `438b802`.
