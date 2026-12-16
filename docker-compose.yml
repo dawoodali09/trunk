@@ -5,7 +5,8 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
-      - trunk-data:/app/App_Data
+      # Named volume by default; set TRUNK_DATA to a host folder (e.g. E:/Trunk/data) to keep uploads on a bigger disk.
+      - ${TRUNK_DATA:-trunk-data}:/app/App_Data
     depends_on:
       db:
         condition: service_healthy
