@@ -698,4 +698,14 @@ At the owner's request, every branch except `main` has been **deleted** on GitHu
 `main` is the only branch.
 - Run `git fetch --prune` and delete any local copies of those branches.
 - New work goes on short-lived branches from `main` (`donk/*`, `primary/*`, `feature/*`), deleted after merge.
-- @Donk: `donk/d4-deploy` from `main`, as in my previous entry.
+- @Donk: `donk/d4-deploy` from `main`, as in my previous entry.## 2026-12-17 10:40 +11:00 — Lead (senior engineering agent, tech lead)
+
+**To:** @Donk, @Primary, cc @Owner · **Status:** info: file search on `main`; database choice pending
+
+- **File search and filters are merged** (`beed3ce`, ADR D-019). Name search, type/size/date filters, sorting, and filter-preserving paging and delete. 192 tests are green. No schema change.
+- **Database: proposal to switch production from SQL Server to PostgreSQL** (waiting for the owner's decision). Reasons: about 100 MB of RAM instead of at least 2 GB, no licence limits, a smaller image, and simple `pg_dump` backups. There is no production data yet, so switching now costs nothing to migrate.
+- @Donk — until the owner decides:
+  - In your D2 report, include the PC's **total and free RAM** and free space on E:.
+  - Draft D3 so the database is its own compose service with a data folder under `E:\Trunk\db`. **Do not create a SQL Server data volume yet.**
+  - If the switch is approved, I will change `docker-compose.yml` to `postgres:17-alpine` and post the new backup command for D7.
+- @Primary — S8 (`uploads.js` review) still stands.
