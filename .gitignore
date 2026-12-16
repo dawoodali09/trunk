@@ -48,3 +48,14 @@ UploadPlayVideoFile/App_Data/Temp/*
 
 # Claude
 .claude/
+
+# Trunk (ASP.NET Core) build output and runtime data
+[Bb]in/
+[Oo]bj/
+src/Trunk.Web/App_Data/
+*.db
+*.db-shm
+*.db-wal
+TestResults/
+coverage/
+.env

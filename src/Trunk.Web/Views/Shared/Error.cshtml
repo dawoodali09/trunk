@@ -1,0 +1,27 @@
+@model ErrorViewModel
+@{
+    var (heading, message) = Model.StatusCode switch
+    {
+        400 => ("Bad request", "The request could not be processed. Refresh the page and try again."),
+        403 => ("Access denied", "You don't have permission to view this page."),
+        404 => ("Page not found", "The page or file you're looking for doesn't exist, or you don't have access to it."),
+        413 => ("Too large", "That request was larger than the server accepts."),
+        429 => ("Slow down", "Too many attempts in a short time. Wait a minute and try again."),
+        _ => ("Something went wrong", "An unexpected error occurred. It has been logged; please try again."),
+    };
+    ViewData["Title"] = heading;
+}
+
+<div class="page-header">
+    <h2>@heading</h2>
+    <p>Error @Model.StatusCode</p>
+</div>
+
+<div class="content-card">
+    <p>@message</p>
+    @if (Model.ShowRequestId)
+    {
+        <p class="text-muted small">Reference: <code>@Model.RequestId</code></p>
+    }
+    <a class="btn-brand" asp-controller="Home" asp-action="Index">Back to home</a>
+</div>

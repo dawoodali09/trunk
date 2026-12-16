@@ -1,0 +1,11 @@
+<Project>
+  <!-- Applies only to the Trunk SDK-style projects; the legacy MVC 5 project is unaffected. -->
+  <PropertyGroup Condition="$(MSBuildProjectName.StartsWith('Trunk'))">
+	<LangVersion>latest</LangVersion>
+	<Nullable>enable</Nullable>
+	<ImplicitUsings>enable</ImplicitUsings>
+	<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+	<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+	<Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>

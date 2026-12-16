@@ -1,0 +1,45 @@
+@{
+    ViewData["Title"] = "Terms of use";
+    var brand = BrandOptions.Value;
+}
+
+<div class="page-header">
+    <h2>Terms of use</h2>
+    <p>Last updated @brand.PoliciesUpdated</p>
+</div>
+
+<article class="content-card legal">
+    <p class="lead-summary"><strong>In short:</strong> use @brand.Name for lawful purposes, keep your password safe, and keep your own copies of anything important.</p>
+
+    <h3>1. The service</h3>
+    <p>@brand.Name is a file storage and management service operated by <strong>@brand.OperatorName</strong> at <code>@brand.PublicHost</code>. Accounts are provided by invitation from an administrator. By signing in you agree to these terms and to our <a asp-controller="Home" asp-action="Privacy">privacy policy</a>.</p>
+
+    <h3>2. Your account</h3>
+    <ul>
+        <li>Keep your password confidential and change the temporary password you were given.</li>
+        <li>You are responsible for activity under your account. Tell us straight away if you think it has been misused.</li>
+        <li>Administrators may set storage quotas, and may disable or remove accounts that break these terms or are no longer needed.</li>
+    </ul>
+
+    <h3>3. Your content</h3>
+    <ul>
+        <li>You keep ownership of everything you upload. We use it only to store it and deliver it back to you.</li>
+        <li>Only upload content you have the right to store.</li>
+        <li>Don't upload content that is illegal, infringes someone else's rights, or contains malware.</li>
+    </ul>
+
+    <h3>4. Acceptable use</h3>
+    <p>Don't try to access other people's files or accounts, get around quotas or security controls, overload the service, or use it to distribute content publicly without permission.</p>
+
+    <h3>5. Availability and backups</h3>
+    <p>We work to keep @brand.Name available and your files safe, but we can't guarantee uninterrupted service or that data will never be lost. <strong>Keep your own copy of any file you can't afford to lose.</strong></p>
+
+    <h3>6. Liability</h3>
+    <p>To the extent the law allows, the service is provided "as is" and we are not liable for indirect or consequential loss. Nothing in these terms excludes rights you have under the Australian Consumer Law, the New Zealand Consumer Guarantees Act 1993, or other laws that can't be excluded.</p>
+
+    <h3>7. Changes</h3>
+    <p>We may update these terms. If we make a significant change, we will update this page and the "last updated" date before it takes effect.</p>
+
+    <h3>8. Contact</h3>
+    <p>Questions? Email <a href="mailto:@brand.ContactEmail">@brand.ContactEmail</a>.</p>
+</article>

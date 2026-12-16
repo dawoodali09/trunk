@@ -1,0 +1,75 @@
+@inject IOptions<StorageOptions> Storage
+@{
+    ViewData["Title"] = "Home";
+    var brand = BrandOptions.Value;
+    var maxSize = QuotaPolicy.Format(Storage.Value.MaxFileSizeBytes);
+    var signedIn = User.Identity?.IsAuthenticated == true;
+}
+
+<section class="hero-section">
+    <div class="hero-content">
+        <img class="hero-mark" src="~/img/trunk-mark.svg" alt="" width="72" height="72" />
+        <h1>@brand.Name</h1>
+        <p class="lead">@brand.Tagline Upload, preview and organise your files, up to @maxSize each, from any device. Private to you by default.</p>
+        <div class="hero-actions">
+            @if (signedIn)
+            {
+                <a class="btn-hero" asp-controller="Files" asp-action="Index">Open my files</a>
+            }
+            else
+            {
+                <a class="btn-hero" asp-controller="Account" asp-action="Login">Sign in</a>
+            }
+            <a class="btn-hero btn-hero-ghost" asp-controller="Home" asp-action="Guide">How it works</a>
+        </div>
+    </div>
+</section>
+
+<section class="features-section" aria-labelledby="features-title">
+    <h2 id="features-title" class="section-title">Key features</h2>
+    <div class="row g-4">
+        <div class="col-md-4">
+            <div class="feature-card">
+                <div class="feature-icon" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                </div>
+                <h3>Large file uploads</h3>
+                <p>Files up to @maxSize are sent in small chunks, so big uploads work reliably through the CDN, even on mobile connections.</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="feature-card">
+                <div class="feature-icon" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    </svg>
+                </div>
+                <h3>Private by default</h3>
+                <p>Every file belongs to the account that uploaded it. Other users can't list, open or download it, and files are never served from a public folder.</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="feature-card">
+                <div class="feature-icon" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                        <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                    </svg>
+                </div>
+                <h3>Works on any device</h3>
+                <p>Drag and drop on desktop, or tap to pick photos and videos on your phone. Track every upload with a live progress bar.</p>
+            </div>
+        </div>
+    </div>
+    <p class="text-center mt-4"><a asp-controller="Home" asp-action="Features">See all features and what's coming next &rarr;</a></p>
+</section>
+
+<section class="supported-section" aria-labelledby="types-title">
+    <h2 id="types-title" class="section-title">Supported file types</h2>
+    <partial name="_SupportedTypes" />
+</section>
