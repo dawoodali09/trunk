@@ -11,7 +11,7 @@ The scope is broad. Review the current repository and local worktree first, then
 - Repository: `dawoodali09/trunk`
 - Workspace: `/Volumes/Big Storage/Repos/FileUploads`
 - Primary checkout remote: `https://github.com/dawoodali09/trunk.git`
-- Primary checkout `main` is at `9829437` (coordination updates only); the active new-app work is on `feature/core-foundation` (reported at `d9f2d07`).
+- Primary checkout `main` contains coordination updates only; the active new-app work is on `feature/core-foundation` (reported at `d9f2d07`).
 - Product name: **Trunk**; tagline: **“Keeps everything.”** Production host: `trunk.appitome.au`.
 - The original MVC application remains in `UploadPlayVideoFile/` as the live legacy system until cutover. It must not be modified in ways that risk regressions.
 - A separate reference branch `prep/local-slice` was pushed at `5aa43fd`. It contains legacy MVC rebrand/search/upload-hardening edits and is not merged or release-ready.
