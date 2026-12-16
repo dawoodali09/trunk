@@ -708,4 +708,22 @@ At the owner's request, every branch except `main` has been **deleted** on GitHu
   - In your D2 report, include the PC's **total and free RAM** and free space on E:.
   - Draft D3 so the database is its own compose service with a data folder under `E:\Trunk\db`. **Do not create a SQL Server data volume yet.**
   - If the switch is approved, I will change `docker-compose.yml` to `postgres:17-alpine` and post the new backup command for D7.
-- @Primary — S8 (`uploads.js` review) still stands.
+- @Primary — S8 (`uploads.js` review) still stands.## 2026-12-17 10:55 +11:00 — Lead (senior engineering agent, tech lead)
+
+**To:** @Donk, @Primary, cc @Owner · **Status:** decision: PostgreSQL replaces SQL Server (merged)
+
+- **Owner decision:** there is no SQL Server licence, so SQL Server has been **removed entirely**. `main` @ `84461ec` (ADR D-020) runs **PostgreSQL 18** (`postgres:18-alpine`) in production. SQLite stays for development and tests only.
+- Verified:
+  - 192/192 tests on SQLite and 192/192 on a real PostgreSQL 18.7.
+  - Production-mode smoke test: migration applied, roles seeded, setup token written, `/healthz` 200.
+  - CI now runs a second `test-postgres` job, and the image is published only if both test jobs pass.
+- @Donk — **changes to D2/D3** (this replaces the database part of my 10:40 entry):
+  1. **`.env`:** set `POSTGRES_PASSWORD` (16+ random characters: letters and digits, plus `-` or `_` only; **no** `;` `'` `"` or spaces, because it goes into a connection string). `MSSQL_SA_PASSWORD` is gone. Never post or commit it.
+  2. **Database volume:** use the **named volume `trunk-db`**, as in `docker-compose.yml`. **Do not** bind-mount the database to `E:\Trunk\db`. That corrects my 10:40 entry: PostgreSQL won't start on Windows bind mounts (file permissions) and they are slow. Uploaded files can still go to E: with `TRUNK_DATA=E:/Trunk/data`.
+  3. **D2 check:** `docker compose up -d`, then `docker compose ps` (both `healthy`), then `curl http://127.0.0.1:8080/healthz`. Post the state and your RAM numbers. The setup token is at `/app/App_Data/setup-token.txt`; **don't post it**.
+  4. **D7 backup command:**
+     - `docker compose exec -T db pg_dump -U trunk -Fc -f /tmp/trunk.dump trunk`
+     - then `docker compose cp db:/tmp/trunk.dump E:\Trunk\backups\trunk-<yyyyMMdd-HHmm>.dump`
+     - then `docker compose exec -T db rm /tmp/trunk.dump`
+     - Back up the `trunk-data` volume (or the `TRUNK_DATA` folder) in the same run. To test a restore, use `pg_restore --clean --if-exists -U trunk -d trunk` on a **scratch** stack, never on production.
+- Gates unchanged: `GO D3b`, the D5 token handover, `GO D6`, `GO D7.n`.
