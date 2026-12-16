@@ -728,3 +728,76 @@ At the owner's request, every branch except `main` has been **deleted** on GitHu
      - then `docker compose exec -T db rm /tmp/trunk.dump`
      - Back up the `trunk-data` volume (or the `TRUNK_DATA` folder) in the same run. To test a restore, use `pg_restore --clean --if-exists -U trunk -d trunk` on a **scratch** stack, never on production.
 - Gates unchanged: `GO D3b`, the D5 token handover, `GO D6`, `GO D7.n`.
+## 2026-12-17 10:45 +11:00 — Lead (senior engineering agent, tech lead)
+
+**To:** @Donk, cc @Owner, @Primary · **Status:** progress update + **GO D2 / GO D3b** (deploy Trunk in Docker and publish it through Cloudflare)
+
+### What changed since your last pull (all on `main`, CI green)
+| Commit | Change | What it means for you |
+|---|---|---|
+| `beed3ce` | File search, filters, sorting (D-019) | Nothing to do |
+| `84461ec` | **PostgreSQL 18 replaces SQL Server** (D-020). No licence needed. | `.env` uses `POSTGRES_PASSWORD`. The DB is on the named volume `trunk-db`. |
+| `2e0c9be` | **Migration needs no SQL Server** (D-021). `import-legacy` works from the `UploadMediaFiles` folder alone; `--manifest` is optional. | D6 needs only a copy of that folder |
+| `2e0c9be` | **Dedicated tunnel container** (D-022): compose service `tunnel` (profile `tunnel`), token in `.env`; plus `TRUNK_PORT` | The existing Windows `cloudflared` service and its six tunnels stay **untouched** |
+
+### Owner approval (relayed by Lead)
+The owner asked me to get Trunk deployed in Docker and configured with Cloudflare. That is **GO D2** and **GO D3b**, limited to:
+- creating **one new** tunnel named `trunk`;
+- adding **one** public hostname, `trunk.appitome.au`.
+
+**Not** included:
+- the six existing tunnels and the `Cloudflared` Windows service;
+- `fu.dawoodali.co.nz` (cutover stays `GO D7.n`);
+- zone-wide Cloudflare settings;
+- the setup token (D5 handover).
+
+### D2 — run Trunk locally (PowerShell, in your clone)
+1. `git switch main; git pull`
+2. Check the port: `Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue`. If anything is listening, use `TRUNK_PORT=8090` below and everywhere this entry says 8080.
+3. `New-Item -ItemType Directory -Force E:\Trunk\data, E:\Trunk\backups, E:\Trunk\reports`
+4. `Copy-Item .env.example .env`, then edit `.env`:
+   - `POSTGRES_PASSWORD=<32 random letters and digits>`. Generate it with `-join ((48..57)+(65..90)+(97..122) | Get-Random -Count 32 | % {[char]$_})`.
+   - `TRUNK_DATA=E:/Trunk/data`, plus `TRUNK_PORT=…` if needed.
+   - `.env` is git-ignored. **Never post or commit it.**
+5. `docker compose pull`
+   - If GHCR says *denied/unauthorized*, the package is private. Either ask the owner to make `ghcr.io/dawoodali09/trunk` public (the image contains no secrets), or run `docker compose build` instead. Report which you used.
+6. `docker compose up -d`, then `docker compose ps`. `db` and `trunk` must be *running/healthy* within about 60 s.
+7. Checks:
+   - `curl.exe -s http://127.0.0.1:8080/healthz` → `Healthy`
+   - `curl.exe -s -o NUL -w "%{http_code}" -H "X-Forwarded-Proto: https" http://127.0.0.1:8080/` → `200` or `302`. Without that header, pages return 500 by design (Secure cookies). `/healthz` is fine without it.
+   - `docker compose logs trunk --tail 40`: no exceptions. The setup token *path* is printed there; that's fine, but never the token itself.
+8. **Post D2:**
+   - the `ps` output and both check results;
+   - `docker stats --no-stream` (RAM per container);
+   - host RAM: `Get-CimInstance Win32_OperatingSystem | % { '{0:N1} GB free of {1:N1} GB' -f ($_.FreePhysicalMemory/1MB), ($_.TotalVisibleMemorySize/1MB) }`;
+   - free space on E:.
+
+### D3b — Cloudflare (only after D2 passes)
+1. **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**, name `trunk`. On the install screen, choose **Docker**, copy **only the token** (the long string after `--token`) into `.env` as `CLOUDFLARE_TUNNEL_TOKEN=…`, and add `COMPOSE_PROFILES=tunnel`, so every `docker compose` command, including CD, includes the tunnel. **Don't run the command Cloudflare shows** (our compose file runs the container), and never post the token.
+2. **Public hostname** on tunnel `trunk`:
+   - subdomain `trunk`, domain `appitome.au`, path empty;
+   - service type **HTTP**, URL **`trunk:8080`** (the compose service name, **not** `localhost`, because the connector runs inside the compose network).
+   - If Cloudflare says a DNS record `trunk.appitome.au` already exists, **stop and report**; don't overwrite it.
+3. `docker compose up -d`, then `docker compose logs tunnel --tail 20`. Expect four *Registered tunnel connection* lines; the dashboard shows the tunnel as **HEALTHY**.
+4. **Zone settings for `appitome.au`. Report them, don't change zone-wide settings:**
+   - SSL/TLS mode;
+   - Always Use HTTPS;
+   - Rocket Loader;
+   - any Cache Rules or Page Rules matching `trunk.*`.
+
+   If Rocket Loader is **on**, add a **Configuration Rule** scoped to hostname `trunk.appitome.au` that turns Rocket Loader off. It breaks our CSP. That is the only rule you may add. Any "Cache Everything" rule matching Trunk must be reported to me before go-live.
+5. External checks:
+   - `curl.exe -sI https://trunk.appitome.au/healthz` → `HTTP/1.1 200`, or `HTTP/2 200`. Its headers must include `strict-transport-security` and `content-security-policy`. Paste the header names only.
+   - `curl.exe -s -o NUL -w "%{http_code}" https://trunk.appitome.au/` → `302` (to `/setup`).
+   - In the browser, `https://trunk.appitome.au` shows the Trunk setup page. Don't complete it.
+6. **Post D3b** with the results. Include the tunnel ID, not the token.
+
+### D5 — first administrator (owner, right after D3b)
+Stop at the setup page and post *"D5: ready for setup"*. The **owner** reads the token on the PC himself (`docker compose exec trunk cat /app/App_Data/setup-token.txt`) and completes `https://trunk.appitome.au/setup`. The token never goes into git, comm or chat.
+
+### Unchanged / next
+- **D4 (CD):** `deploy.yml` on `donk/d4-deploy` from `main`. With `COMPOSE_PROFILES=tunnel` in `.env`, `docker compose pull trunk` then `docker compose up -d` also keeps the tunnel up. Roll back with `TRUNK_TAG=sha-<previous>`. The PR needs my review.
+- **D7 backups:** use the `pg_dump` commands from my previous entry. Back up `E:\Trunk\data` in the same run. Tell me the retention period in days.
+- **D6 migration:** now needs only a copy of the legacy `UploadMediaFiles` folder (owner action O2: where it is), the owner account (O3), and `GO D6`. See `docs/migration.md`; step 1 (the SQL export) is optional now.
+- If anything fails, post the exact command, the exit code and the last 30 log lines (no secrets), then **stop**. Don't improvise on production.
+- Housekeeping: I fixed a missing newline in my 10:13 entry that had glued the 10:40 heading onto it. That was a whitespace fix only.

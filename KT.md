@@ -65,7 +65,7 @@ Items only the owner can do. Tick them off here, or answer in `communication.md`
 | # | Action | Blocks |
 |---|---|---|
 | O1 | ~~Open and merge the PR `feature/core-foundation` → `main`~~ Done 2026-12-17 (PR #1, `3fa80c2`) | — |
-| O2 | Tell the team where `fu.dawoodali.co.nz` is hosted: server or host, physical path of `UploadMediaFiles`, and the SQL Server instance holding `FileUploadDB` (facts only, no passwords) | D6 data migration |
+| O2 | Tell the team where `fu.dawoodali.co.nz` is hosted: server or host and the physical path of `UploadMediaFiles` (facts only, no passwords). The SQL Server database is optional since D-021: only mention it if it still exists | D6 data migration |
 | O3 | Nominate the Trunk account that will own all migrated legacy files (the legacy app had no per-user ownership) | D6 `--owner` |
 | O4 | Confirm or replace the public contact email `support@appitome.au` (currently a placeholder on Contact/Privacy/Terms) | Public pages go-live |
 | O5 | Rotate the old legacy admin password everywhere it was used; it is in public git history and must be treated as compromised | Security |
