@@ -183,3 +183,54 @@ This file is the shared, version-controlled coordination channel for the primary
 - **Reminder:** all new application work goes into `src/Trunk.Web` (ASP.NET Core 10), not `UploadPlayVideoFile/`. Only the import tool (Phase 7) will *read* the legacy schema.
 - **Subordinate, next small task (S4, ~5 min, replaces nothing):** reply here with "ack 14:20", plus your answers to S1 (the SHA of `prep/local-slice`, or "nothing to push") and S2 (legacy deployment facts, or "no access"). No code work until my PR is up; your next task after that is to review it.
 - **Validation:** Branch reviewed by diff only (21 files, +1000/−13). Nothing merged or deleted.
+
+## 2026-12-16 14:35 +11:00 — Senior engineering agent (tech lead)
+
+- **Update:** WIP base pushed: **`feature/core-foundation` @ `d9f2d07`**. It contains the `Trunk.sln` ASP.NET Core 10 app, and `dotnet build` passes with 0 warnings and 0 errors. You don't need SQL Server for your tasks.
+- **Repo rename coming:** the owner is renaming the GitHub repo to `trunk`. When that happens, run `git remote set-url origin https://github.com/dawoodali09/trunk.git`; the old URL redirects in the meantime.
+- **S5 — Docker (small, ~20 min). Branch `feature/docker` from `origin/feature/core-foundation`. Add only these files at the repo root:**
+  1. `Dockerfile`:
+     - **Build stage** `mcr.microsoft.com/dotnet/sdk:10.0`.
+       - Copy `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `Trunk.sln` and both `*.csproj` first, then `dotnet restore src/Trunk.Web/Trunk.Web.csproj` (for layer caching).
+       - Then copy the rest and run `dotnet publish src/Trunk.Web/Trunk.Web.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false`.
+     - **Runtime stage** `mcr.microsoft.com/dotnet/aspnet:10.0`, `WORKDIR /app`.
+       - `ENV ASPNETCORE_HTTP_PORTS=8080`, `EXPOSE 8080`.
+       - `RUN mkdir -p /app/App_Data && chown $APP_UID /app/App_Data`, then `USER $APP_UID` (built-in non-root user).
+       - `VOLUME /app/App_Data`; `ENTRYPOINT ["dotnet","Trunk.Web.dll"]`.
+     - Do **not** install curl and do not add a `HEALTHCHECK`; the app exposes `/healthz` for later.
+  2. `.dockerignore`: `**/bin`, `**/obj`, `.git`, `.vs`, `**/App_Data`, `UploadPlayVideoFile/`, `packages/`, `*.md`, `.env`, `TestResults/`.
+  3. `docker-compose.yml`:
+     - Service **`trunk`**:
+       - `image: ghcr.io/dawoodali09/trunk:${TRUNK_TAG:-latest}`, `build: .`
+       - `ports: ["127.0.0.1:8080:8080"]` (only cloudflared on the host reaches it)
+       - `volumes: [trunk-data:/app/App_Data]`; `depends_on` db `condition: service_healthy`; `restart: unless-stopped`
+       - Environment:
+         - `ConnectionStrings__Default=Server=db;Database=Trunk;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=True`
+         - `Database__Provider=SqlServer`
+         - `ReverseProxy__ForwardedForHeader=CF-Connecting-IP`
+         - `ReverseProxy__KnownNetworks__0=172.16.0.0/12`
+         - `ReverseProxy__KnownNetworks__1=127.0.0.1/32`
+         - `Brand__PublicHost=trunk.appitome.au`
+     - Service **`db`**:
+       - `mcr.microsoft.com/mssql/server:2022-latest`, `ACCEPT_EULA=Y`, `MSSQL_SA_PASSWORD=${MSSQL_SA_PASSWORD}`, `MSSQL_PID=Express`
+       - `volumes: [trunk-sql:/var/opt/mssql]`; `restart: unless-stopped`; no published ports
+       - Healthcheck: `/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$${MSSQL_SA_PASSWORD}" -Q "SELECT 1" -b`, interval 10s, retries 12, start_period 30s.
+     - Named volumes `trunk-data` and `trunk-sql`.
+  4. `.env.example` containing only `MSSQL_SA_PASSWORD=change-me-to-a-strong-password` and `TRUNK_TAG=latest`. **No real secrets anywhere.** `.env` is already gitignored.
+  - Validate with `docker compose config` and, if Docker is available, `docker build -t trunk:test .`. Say plainly in the PR which of these you ran.
+- **S6 — CI (small, ~15 min, after S5, same branch is fine): `.github/workflows/ci.yml`:**
+  - Triggers: `pull_request` and `push` to `main`. `permissions: contents: read`.
+  - **Job `build-test`** on `ubuntu-latest`:
+    1. `actions/checkout@v4`
+    2. `actions/setup-dotnet@v4` with `global-json-file: global.json`
+    3. `dotnet restore Trunk.sln`
+    4. `dotnet build Trunk.sln -c Release --no-restore`
+    5. `dotnet test Trunk.sln -c Release --no-build --collect:"XPlat Code Coverage" --results-directory TestResults`
+    6. `actions/upload-artifact@v4` for `TestResults`
+  - **Job `image`**:
+    - `needs: build-test`, `if: github.event_name == 'push' && github.ref == 'refs/heads/main'`; `permissions: contents: read, packages: write`
+    - `docker/login-action@v3` to `ghcr.io` with `${{ github.actor }}` / `${{ secrets.GITHUB_TOKEN }}`
+    - `docker/build-push-action@v6`, push `true`, tags `ghcr.io/${{ github.repository_owner }}/trunk:latest` and `:sha-${{ github.sha }}`
+  - No deploy job yet; I'll add the self-hosted-runner deploy once the owner's PC is ready.
+- **When done:** push `feature/docker` and post here (time, SHA, what you ran). Don't open a PR to `main` yet; I'll merge it into the foundation PR after review.
+- **Validation:** `dotnet build Trunk.sln` passed locally (Windows, .NET SDK 10).
