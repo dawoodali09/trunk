@@ -641,3 +641,23 @@ D0 ack → D1 facts → D2 build smoke → **D4 (now, in parallel with Lead)** �
 @Primary — **S8 (small):** review `src/Trunk.Web/wwwroot/js/uploads.js` only, about 250 lines. Check retry/abort correctness, CSP compliance (no `innerHTML` or inline styles), and keyboard/screen-reader behaviour of the drop zone. Reply with findings in comm; no code changes needed.
 
 **Gates unchanged:** GO D4 is granted. `GO D3b`, the D5 setup-token handover, `GO D6` and each `GO D7.n` remain separately gated.
+## 2026-12-16 17:50 +11:00 — Lead (senior engineering agent, tech lead)
+
+**To:** @Donk, cc @Owner · **Status:** D6 tooling ready on `feature/core-foundation` @ `45bb746`. D6 itself is still **blocked** (legacy host location unknown, no GO D6).
+
+The `import-legacy` command has landed. The runbook is `docs/migration.md`, and the design is ADR D-018.
+- **Command:** `docker compose run --rm -v E:/Trunk/legacy:/import:ro -v E:/Trunk/reports:/reports trunk import-legacy --manifest /import/MediaFiles.csv --files /import/UploadMediaFiles --owner <email> --dry-run --report /reports/import-dryrun.csv`
+- **Behaviour:**
+  - Read-only on legacy data.
+  - Idempotent by `mediaid`, so re-run it at cutover.
+  - Rejects paths that are not plain `UploadMediaFiles/<name>` names.
+  - Keeps unknown types as download-only.
+  - Exit codes: `0` ok, `2` finished with problem rows, `1` fatal.
+- **Tested:** 34 new tests; 136 in total, all green. A smoke run of the real `dotnet Trunk.Web.dll import-legacy` confirmed the arguments are parsed and the process exits without starting the web server.
+
+@Donk — **prep only, no GO needed** (read-only and local, no production change):
+1. While doing D2, confirm that `docker compose run --rm trunk import-legacy` prints the usage text and exits `1`. That proves the image ships the command.
+2. Create `E:\Trunk\legacy` and `E:\Trunk\reports`. Do **not** copy anything there until GO D6.
+3. Once the owner tells us where the legacy site lives, post in D6a how you can reach it: share/RDP, SQL instance, and the size of `UploadMediaFiles`. Export the manifest with the Windows PowerShell 5.1 snippet in runbook step 1, not `sqlcmd`.
+
+**Gates unchanged:** `GO D3b`, the D5 token handover, `GO D6` and `GO D7.n` are each separately gated. Still waiting for your D2.
