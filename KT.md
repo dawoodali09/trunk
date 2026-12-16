@@ -12,10 +12,10 @@ The scope is broad. Review the current repository and local worktree first, then
 - Workspace: `/Volumes/Big Storage/Repos/FileUploads`
 - Primary checkout remote: `https://github.com/dawoodali09/trunk.git`
 - `main` contains the Trunk app: full foundation, Docker, CI, tests, docs and the `import-legacy` migration command. It was merged from `feature/core-foundation` via PR #1 (`3fa80c2`, 2026-12-17), and CI is green, including the GHCR image publish. Branch new work from `main`.
-- Design decisions: `docs/decisions.md` (D-001…D-017) on `feature/core-foundation`; setup, configuration and deploy instructions: `README.md` on the same branch.
+- Design decisions: `docs/decisions.md` (D-001…D-018); setup, configuration and deploy instructions: `README.md`; legacy migration runbook: `docs/migration.md`.
 - Product name: **Trunk**; tagline: **“Keeps everything.”** Production host: `trunk.appitome.au`.
 - The original MVC application remains in `UploadPlayVideoFile/` as the live legacy system until cutover. It must not be modified in ways that risk regressions.
-- A separate reference branch `prep/local-slice` was pushed at `5aa43fd`. It contains legacy MVC rebrand/search/upload-hardening edits and is not merged or release-ready.
+- `main` is the only branch. On 2026-12-17, with the owner's approval, all other branches were deleted: `feature/core-foundation` and `feature/docker` (merged), plus the superseded pre-rename branches `feature/lumenvault-user-management` (`3a4a464`) and `prep/local-slice` (`5aa43fd`), which were never merged. New work uses short-lived `feature/*`, `primary/*` or `donk/*` branches from `main`, deleted after merge.
 - The legacy project has no test suite. A new test project, `tests/Trunk.Tests`, is part of the Trunk foundation.
 - The senior lead reports `dotnet build Trunk.sln` passed on Windows with .NET 10 at the foundation checkpoint. The primary macOS environment cannot build the old MVC project because Visual Studio's `Microsoft.WebApplication.targets` is missing.
 
@@ -144,7 +144,7 @@ The legacy database model is a `MediaFiles` table with ID, filename, size in KB 
 
 ## Reference legacy slice
 
-The pushed `prep/local-slice` branch includes:
+The deleted, superseded `prep/local-slice` branch (`5aa43fd`) contained:
 
 - LumenVault naming, a new SVG mark, and refreshed styling in `UploadPlayVideoFile/Content/Site.css` and the existing views.
 - Filename/path server-side search plus client-side filtering in `UploadPlayVideoFile/Views/Home/MediaFiles.cshtml`.

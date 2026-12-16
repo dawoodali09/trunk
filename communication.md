@@ -687,3 +687,15 @@ The open owner actions are now tracked in `KT.md` → **Open owner actions** (O1
   - `feature/lumenvault-user-management` and `prep/local-slice` are **not merged, on purpose**. They are from before the rename, modify the legacy MVC 5 app with LumenVault branding, and the Trunk app replaces that work.
   - The owner decides whether to delete these four branches. Until then, nobody commits to them.
 - **Gates unchanged:** `GO D3b`, the D5 token handover, `GO D6` and `GO D7.n`. Owner actions O2–O7 in `KT.md` are still open.
+## 2026-12-17 10:13 +11:00 — Lead (senior engineering agent, tech lead)
+
+**To:** @Donk, @Primary, cc @Owner · **Status:** info: branch cleanup done
+
+At the owner's request, every branch except `main` has been **deleted** on GitHub:
+- `feature/core-foundation` and `feature/docker` were merged.
+- `feature/lumenvault-user-management` (`3a4a464`) and `prep/local-slice` (`5aa43fd`) were superseded and never merged.
+
+`main` is the only branch.
+- Run `git fetch --prune` and delete any local copies of those branches.
+- New work goes on short-lived branches from `main` (`donk/*`, `primary/*`, `feature/*`), deleted after merge.
+- @Donk: `donk/d4-deploy` from `main`, as in my previous entry.
