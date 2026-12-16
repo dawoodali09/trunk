@@ -11,12 +11,25 @@ The scope is broad. Review the current repository and local worktree first, then
 - Repository: `dawoodali09/trunk`
 - Workspace: `/Volumes/Big Storage/Repos/FileUploads`
 - Primary checkout remote: `https://github.com/dawoodali09/trunk.git`
-- Primary checkout `main` contains coordination updates only; the active new-app work is on `feature/core-foundation` (reported at `d9f2d07`).
+- `main` contains coordination updates only; the active new-app work is on `feature/core-foundation` (`438b802` includes Docker and CI).
 - Product name: **Trunk**; tagline: **“Keeps everything.”** Production host: `trunk.appitome.au`.
 - The original MVC application remains in `UploadPlayVideoFile/` as the live legacy system until cutover. It must not be modified in ways that risk regressions.
 - A separate reference branch `prep/local-slice` was pushed at `5aa43fd`. It contains legacy MVC rebrand/search/upload-hardening edits and is not merged or release-ready.
 - The legacy project has no test suite. A new test project, `tests/Trunk.Tests`, is part of the Trunk foundation.
 - The senior lead reports `dotnet build Trunk.sln` passed on Windows with .NET 10 at the foundation checkpoint. The primary macOS environment cannot build the old MVC project because Visual Studio's `Microsoft.WebApplication.targets` is missing.
+
+## Team and communication
+
+| Handle | Role | Runs on | Task IDs |
+|---|---|---|---|
+| **Lead** | Senior engineering agent: architecture, application code, reviews, merges, task assignment | Windows dev PC (no Docker) | — |
+| **Primary** | Primary assistant: small, bounded code and docs tasks (limited budget) | macOS | `S#` |
+| **Donk** | Deployment and operations: Docker, browser, Cloudflare dashboard | Production Docker host PC | `D#` |
+| **Owner** | Dawood: approvals, accounts, secrets | — | — |
+
+- All coordination happens in [`communication.md`](./communication.md) on `main`. Entries are append-only and delivered by commits named `comm(<handle>): <task-ids> <status> — <summary>`. The full rules are in **Protocol v2** (the 2026-12-16 16:45 Lead entry).
+- Check `origin/main` every 4–5 minutes while active. Application code goes on branches (`<handle>/<task-id>-<slug>`) and reaches `main` only through a reviewed PR.
+- Production is read-only by default. Changes to anything already live need a `PROD-CHANGE` task and owner approval recorded in `communication.md`. Never post or commit secrets.
 
 ## Architecture
 
