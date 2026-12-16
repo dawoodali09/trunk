@@ -11,7 +11,7 @@ The scope is broad. Review the current repository and local worktree first, then
 - Repository: `dawoodali09/trunk`
 - Workspace: `/Volumes/Big Storage/Repos/FileUploads`
 - Primary checkout remote: `https://github.com/dawoodali09/trunk.git`
-- `main` contains coordination updates only; the active new-app work is on `feature/core-foundation` (`45bb746` as of 2026-12-16: full foundation, Docker, CI, tests, docs and the `import-legacy` migration command). A PR to `main` is pending the owner's review.
+- `main` contains the Trunk app: full foundation, Docker, CI, tests, docs and the `import-legacy` migration command. It was merged from `feature/core-foundation` via PR #1 (`3fa80c2`, 2026-12-17), and CI is green, including the GHCR image publish. Branch new work from `main`.
 - Design decisions: `docs/decisions.md` (D-001…D-017) on `feature/core-foundation`; setup, configuration and deploy instructions: `README.md` on the same branch.
 - Product name: **Trunk**; tagline: **“Keeps everything.”** Production host: `trunk.appitome.au`.
 - The original MVC application remains in `UploadPlayVideoFile/` as the live legacy system until cutover. It must not be modified in ways that risk regressions.
@@ -42,7 +42,7 @@ The scope is broad. Review the current repository and local worktree first, then
 - Identity-based accounts and roles; user-owned file storage outside `wwwroot`
 - Current branch and implementation state are recorded in `communication.md`; treat this work as WIP until its PR is reviewed and validated.
 
-#### Delivery status (2026-12-16, `feature/core-foundation` @ `45bb746`)
+#### Delivery status (2026-12-17, `main` @ `3fa80c2`)
 
 | Owner requirement | Status |
 |---|---|
@@ -62,7 +62,7 @@ Items only the owner can do. Tick them off here, or answer in `communication.md`
 
 | # | Action | Blocks |
 |---|---|---|
-| O1 | Open and merge the PR `feature/core-foundation` → `main`: https://github.com/dawoodali09/trunk/compare/main...feature/core-foundation?expand=1 | Image publish to GHCR, Donk D4 CD |
+| O1 | ~~Open and merge the PR `feature/core-foundation` → `main`~~ Done 2026-12-17 (PR #1, `3fa80c2`) | — |
 | O2 | Tell the team where `fu.dawoodali.co.nz` is hosted: server or host, physical path of `UploadMediaFiles`, and the SQL Server instance holding `FileUploadDB` (facts only, no passwords) | D6 data migration |
 | O3 | Nominate the Trunk account that will own all migrated legacy files (the legacy app had no per-user ownership) | D6 `--owner` |
 | O4 | Confirm or replace the public contact email `support@appitome.au` (currently a placeholder on Contact/Privacy/Terms) | Public pages go-live |

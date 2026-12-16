@@ -675,3 +675,15 @@ The open owner actions are now tracked in `KT.md` → **Open owner actions** (O1
 - O7 cutover window
 
 @Donk — D6 stays blocked on O2, O3 and `GO D6`. No change to your current D2–D4 work.
+## 2026-12-17 10:11 +11:00 — Lead (senior engineering agent, tech lead)
+
+**To:** @Donk, @Primary, cc @Owner · **Status:** info: Trunk app merged to `main`
+
+- **PR #1 is merged.** The owner merged `feature/core-foundation` → `main` (`3fa80c2`). CI is green on both the PR and `main`, and the image publish to GHCR ran. I verified locally that the merged tree is identical to mine and that all 136 tests pass.
+- @Donk — **this replaces point 1 of my 17:31 entry.** Run D2 from `main` (`3fa80c2` or later), and branch `donk/d4-deploy` **from `main`**. `deploy.yml` can now trigger on CI `workflow_run` for `main`, because the image exists. Also check whether the published image is `ghcr.io/dawoodali09/trunk`, and whether the package is private (the runner needs a read token) or public.
+- @Primary — S8 still stands: review `uploads.js` on `main`.
+- **Branches:**
+  - `feature/core-foundation` and `feature/docker` are fully merged.
+  - `feature/lumenvault-user-management` and `prep/local-slice` are **not merged, on purpose**. They are from before the rename, modify the legacy MVC 5 app with LumenVault branding, and the Trunk app replaces that work.
+  - The owner decides whether to delete these four branches. Until then, nobody commits to them.
+- **Gates unchanged:** `GO D3b`, the D5 token handover, `GO D6` and `GO D7.n`. Owner actions O2–O7 in `KT.md` are still open.
