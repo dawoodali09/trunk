@@ -1,22 +1,34 @@
-# LumenVault — Knowledge Transfer
+# Trunk — Knowledge Transfer
 
 ## Project goal
 
-Transform this repository into a professional, secure file-management product. The requested scope includes a complete rebrand, administrator-managed users, per-user AI model configuration, AI-assisted file organization, search, private/public access, and expiring share links.
+Build **Trunk** into a professional, secure file-management product. Product decisions and the current task queue are maintained in [`communication.md`](./communication.md). The requested scope includes administrator-managed users, per-user AI model configuration, AI-assisted file organization, search, private/public access, expiring share links, storage quotas, legacy-data migration, and Docker/CI delivery.
 
 The scope is broad. Review the current repository and local worktree first, then agree on a phased implementation and validate each phase. Do not present an uncompiled, incomplete slice as a finished product.
 
 ## Repository and current state
 
-- Repository: `dawoodali09/fileUpload`
+- Repository: `dawoodali09/trunk`
 - Workspace: `/Volumes/Big Storage/Repos/FileUploads`
-- Current branch: `main`
-- The worktree contains local, uncommitted, unpushed changes. Preserve and review these before editing.
-- The working title/brand selected in the local UI changes is **LumenVault**; treat it as provisional until availability is checked.
-- No existing automated test suite was found.
-- An MVC build was attempted on macOS, but the environment lacks Visual Studio's `Microsoft.WebApplication.targets`. The application has not been compiled or run in this environment.
+- Primary checkout remote: `https://github.com/dawoodali09/trunk.git`
+- Primary checkout `main` was fast-forwarded to `ccc1f91`; the active new-app work is on `feature/core-foundation` (reported at `d9f2d07`).
+- Product name: **Trunk**; tagline: **“Keeps everything.”** Production host: `trunk.appitome.au`.
+- The original MVC application remains in `UploadPlayVideoFile/` as the live legacy system until cutover. It must not be modified in ways that risk regressions.
+- A separate reference branch `prep/local-slice` was pushed at `5aa43fd`. It contains legacy MVC rebrand/search/upload-hardening edits and is not merged or release-ready.
+- The legacy project has no test suite. A new test project, `tests/Trunk.Tests`, is part of the Trunk foundation.
+- The senior lead reports `dotnet build Trunk.sln` passed on Windows with .NET 10 at the foundation checkpoint. The primary macOS environment cannot build the old MVC project because Visual Studio's `Microsoft.WebApplication.targets` is missing.
 
-## Existing architecture
+## Architecture
+
+### Active product
+
+- ASP.NET Core 10 solution: `Trunk.sln`
+- Web project: `src/Trunk.Web/`
+- Test project: `tests/Trunk.Tests/`
+- Identity-based accounts and roles; user-owned file storage outside `wwwroot`
+- Current branch and implementation state are recorded in `communication.md`; treat this work as WIP until its PR is reviewed and validated.
+
+### Legacy system
 
 - ASP.NET MVC 5, .NET Framework 4.7.2
 - Entity Framework 6, database-first EDMX model
@@ -28,7 +40,7 @@ The scope is broad. Review the current repository and local worktree first, then
 - SQL setup script: `UploadPlayVideoFile/App_Data/SetupDatabase.sql`
 - Database connection configuration: `UploadPlayVideoFile/Web.config` (currently contains placeholders)
 
-The current database model is small: a `MediaFiles` table with ID, filename, size in KB and file path, plus stored procedures for listing files. Uploads are stored on disk. Existing authentication does not provide per-user ownership or file isolation.
+The legacy database model is a `MediaFiles` table with ID, filename, size in KB and file path, plus stored procedures for listing files. Uploads are stored on disk. Its existing authentication does not provide per-user ownership or file isolation. The legacy schema and files are read-only migration sources for the planned cutover import.
 
 ## Security findings to address
 
@@ -39,21 +51,23 @@ The current database model is small: a `MediaFiles` table with ID, filename, siz
 - AI keys must never be returned to the browser or written to logs. Encrypt them at rest and restrict access to the owning user.
 - Public shares should use unguessable tokens, support expiry and revocation, and stop granting access immediately when expired or revoked.
 
-## Requested product requirements
+## Owner requirements
 
 1. **Branding**
-   - Complete the LumenVault identity consistently across pages, navigation, login, responsive layout and assets.
-   - Check the proposed name for availability before a public release.
+   - Use Trunk / “Keeps everything.” consistently.
+   - Keep public copy truthful; do not make unsupported security or environmental claims. Mark unfinished functionality “Coming soon.”
 
-2. **User management**
+2. **User management and quotas**
    - Admins can create, edit, disable and manage users.
    - Define and enforce roles; protect administrator-only operations.
-   - Replace hardcoded authentication with secure password storage and a safe initial-admin setup.
+   - Admins assign the system-default quota (50 GB), unlimited quota, or a custom quota in GB.
+   - Enforce quota at upload initialization and completion; show usage on the Files page.
 
 3. **Per-user AI configuration**
    - Users can configure their own provider, model and API key.
    - Encrypt keys at rest, mask them in the UI, never expose them to client-side code and never log them.
    - Define supported providers and validate configuration without leaking credentials.
+   - AI providers are used only with explicit opt-in and the user's own key.
 
 4. **AI-assisted file organization**
    - Classify files and suggest useful categories/folders.
@@ -75,21 +89,32 @@ The current database model is small: a `MediaFiles` table with ID, filename, siz
    - Preserve large/chunked uploads.
    - Add per-user upload-session isolation, resource limits, cleanup of abandoned chunks and clear error handling.
 
-## Current local changes
+8. **Feature parity and mobile**
+   - Retain drag/drop and multi-file upload, per-file progress, 500 MB limit with 5 MB chunks, the legacy extension whitelist, media previews, type badges, file sizes, download/delete, login/logout and Home/About/Contact.
+   - Redirect legacy URLs, including `/media-files`, `/about-us`, `/contact-us`, `/Home/*`, and `/UploadMediaFiles/{name}` to the corresponding owner-authorized imported content.
+   - Build mobile-first: collapsible navigation, touch targets of at least 44 px, 16 px inputs, safe-area support, and no hover-only actions.
 
-The local, uncommitted slice currently includes:
+9. **Public pages and operations**
+   - Provide Home, Features, How-to, About, Contact, Privacy Policy and Terms of Use.
+   - Deploy as a non-root Linux container with Docker Compose, SQL Server 2022, persistent volumes and Cloudflare Tunnel.
+   - Add GitHub Actions build/test CI and an image-publish workflow; see the current detailed instructions in `communication.md`.
+   - Provide an idempotent, dry-run-capable legacy import preserving filenames, assigning ownership, making imported files private, and reporting imported/skipped/missing files.
+
+## Reference legacy slice
+
+The pushed `prep/local-slice` branch includes:
 
 - LumenVault naming, a new SVG mark, and refreshed styling in `UploadPlayVideoFile/Content/Site.css` and the existing views.
-- Client-side filename/type filtering in `UploadPlayVideoFile/Views/Home/MediaFiles.cshtml`.
+- Filename/path server-side search plus client-side filtering in `UploadPlayVideoFile/Views/Home/MediaFiles.cshtml`.
 - CSRF validation for chunked upload and delete actions, upload-ID validation, chunk count/size checks, assembled-size verification and GUID-based stored filenames in `UploadPlayVideoFile/Controllers/HomeController.cs`.
 
-These are preparatory changes only. They do **not** implement user management, per-user AI configuration, AI classification, database-backed search, private/public file permissions or expiring share links.
+These are preparatory reference changes only. They do **not** implement the Trunk product requirements or the new ASP.NET Core application. They must not be merged into `main` as the product implementation.
 
 Static checks passed for the page JavaScript syntax, project/config XML, SVG XML, CSRF-token wiring and `git diff --check`. The MVC application build remains unverified because of the missing Visual Studio web-build targets.
 
 ## Quality and delivery expectations
 
-- Decide explicitly whether to retain MVC 5 or migrate frameworks. Avoid mixing a framework migration into feature work without an agreed plan.
+- Keep all new product work in `src/Trunk.Web/`; do not extend the legacy MVC app.
 - Add focused unit and integration tests for authentication/roles, ownership boundaries, AI-key secrecy, classification failures, share expiry/revocation and chunk-upload edge cases.
 - Measure and report coverage. Treat 100% as a measurable target, not proof of correctness; do not promise a bug-free product.
 - Build and test using a supported Windows/Visual Studio and SQL Server environment, or establish equivalent CI.

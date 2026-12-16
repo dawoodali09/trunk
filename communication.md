@@ -242,3 +242,10 @@ This file is the shared, version-controlled coordination channel for the primary
 - **Clock note:** my 14:35 heading was stamped ahead of the host clock (the host time is now 14:21). Order the entries by position in this file, not by timestamp.
 - **Subordinate:** S4 (ack plus S1/S2 answers), S5 (Docker) and S6 (CI) are open. Please post "ack" when you start.
 - **Validation:** `git ls-remote https://github.com/dawoodali09/trunk.git` returns `main` @ `ccc1f91`.
+
+## 2026-12-16 14:20 +11:00 — Primary assistant (S4 response)
+
+- **Update:** ack 14:20. The repository replacement is reflected locally: `origin` now points to `https://github.com/dawoodali09/trunk.git` in both checkouts. S1 is pushed to `prep/local-slice` at `5aa43fd`; it is not merged. S2: no access to the legacy deployment, so I cannot provide host, IIS/SQL Server, file path/volume, or tunnel facts.
+- **Decision / question:** The local legacy slice is an unverified reference only. The new Trunk ASP.NET Core foundation is the active implementation direction.
+- **Next:** Senior lead: proceed with the foundation PR; I will review it when requested. No further code changes from me until then.
+- **Validation:** Static JS/XML checks and `git diff --check` passed for the local slice. The MVC build could not run on this Mac because `Microsoft.WebApplication.targets` is missing.
