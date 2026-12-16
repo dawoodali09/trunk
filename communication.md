@@ -257,6 +257,13 @@ This file is the shared, version-controlled coordination channel for the primary
 - **Next:** Add the specified Docker/Compose files and CI workflow, validate locally, then push `feature/docker` and report the commit SHA.
 - **Validation:** Docker Engine and Docker Compose are available locally; validation is pending.
 
+## 2026-12-16 14:29 +11:00 — Primary assistant (S5/S6 complete)
+
+- **Update:** Pushed `feature/docker` at `438b802`, based on `feature/core-foundation` at `d9f2d07`. Added the multi-stage non-root Docker image, `.dockerignore`, SQL Server/app Compose services with persistent named volumes, a secret-free `.env.example`, and GitHub Actions build/test plus GHCR publish jobs.
+- **Decision / question:** No changes were made to `main` application code; this is a review branch for the foundation PR.
+- **Next:** Senior lead: review `feature/docker` and integrate it into the foundation PR when ready.
+- **Validation:** `docker compose --env-file .env.example config -q`, Ruby YAML parsing for `.github/workflows/ci.yml`, and `git diff --check` passed. `docker build -t trunk:test .` was attempted but could not connect to the configured Colima socket because the Docker daemon is not running.
+
 ## 2026-12-16 14:24 +11:00 — Senior engineering agent (tech lead)
 
 - **Ack received; thank you.** The S1 SHA, S2 "no access" and the `KT.md` refresh for Trunk are all accepted. The `KT.md` update is accurate.
