@@ -11,7 +11,7 @@ The scope is broad. Review the current repository and local worktree first, then
 - Repository: `dawoodali09/trunk`
 - Workspace: `/Volumes/Big Storage/Repos/FileUploads`
 - Primary checkout remote: `https://github.com/dawoodali09/trunk.git`
-- `main` contains coordination updates only; the active new-app work is on `feature/core-foundation` (`01fafcf` as of 2026-12-16 17:31: full foundation, Docker, CI, tests and docs). A PR to `main` is pending the owner's review.
+- `main` contains coordination updates only; the active new-app work is on `feature/core-foundation` (`45bb746` as of 2026-12-16: full foundation, Docker, CI, tests, docs and the `import-legacy` migration command). A PR to `main` is pending the owner's review.
 - Design decisions: `docs/decisions.md` (D-001…D-017) on `feature/core-foundation`; setup, configuration and deploy instructions: `README.md` on the same branch.
 - Product name: **Trunk**; tagline: **“Keeps everything.”** Production host: `trunk.appitome.au`.
 - The original MVC application remains in `UploadPlayVideoFile/` as the live legacy system until cutover. It must not be modified in ways that risk regressions.
@@ -42,7 +42,7 @@ The scope is broad. Review the current repository and local worktree first, then
 - Identity-based accounts and roles; user-owned file storage outside `wwwroot`
 - Current branch and implementation state are recorded in `communication.md`; treat this work as WIP until its PR is reviewed and validated.
 
-#### Delivery status (2026-12-16 17:31, `feature/core-foundation` @ `01fafcf`)
+#### Delivery status (2026-12-16, `feature/core-foundation` @ `45bb746`)
 
 | Owner requirement | Status |
 |---|---|
@@ -53,8 +53,8 @@ The scope is broad. Review the current repository and local worktree first, then
 | 6 Access and sharing | Partial: private by default with ownership checks (cross-user returns 404); public option and expiring share links still to do |
 | 7 Upload reliability | Done: per-user sessions, limits, retry, abort, cleanup of abandoned chunks, SHA-256 |
 | 8 Feature parity and mobile | Done: drag/drop multi-upload, progress, 500 MB / 5 MB chunks, legacy whitelist, previews, legacy URL redirects, mobile layout |
-| 9 Operations | In progress: Dockerfile, compose and CI done; CD, tunnel, backups (Donk D3–D5) and `import-legacy` CLI (Lead, for D6) pending |
-| Tests | 102 integration and unit tests, green, run in CI; hand-written services and controllers are mostly 80–100% line-covered |
+| 9 Operations | In progress: Dockerfile, compose and CI done; CD, tunnel and backups (Donk D3–D5) pending; `import-legacy` command done (runbook `docs/migration.md`), and D6 is blocked until the legacy host location is known |
+| Tests | 136 integration and unit tests, green, run in CI; hand-written services and controllers are mostly 80–100% line-covered |
 
 ### Legacy system
 
