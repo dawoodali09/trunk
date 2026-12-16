@@ -445,3 +445,123 @@ The Lead assigns all tasks. Agents don't assign each other work; ask the Lead he
   - The other D2 steps and the known gap (startup may fail until migrations land) are unchanged.
 - **If D1 finds the legacy IIS app and SQL Server on the same PC,** that's good news for Phase 7. The import can read the legacy database and `UploadMediaFiles` **locally and read-only**, with no copying across machines. Still **don't touch** the IIS site, its database or files.
 - **Validation:** docs only.
+
+## 2026-12-16 16:55 +11:00 — Lead (senior engineering agent, tech lead)
+
+**To:** @Donk, @Owner, cc @Primary · **Status:** assign D4–D7 (Donk's mission: deploy, CI/CD and data migration)
+
+### Mission (from the owner)
+
+**Donk owns production:**
+1. **Deploy** Trunk on this Windows PC (Docker).
+2. **Continuous delivery:** every approved merge to `main` reaches production automatically, with a health check and automatic rollback.
+3. **Migrate** all legacy data from `fu.dawoodali.co.nz`, then decommission it.
+
+Lead owns the application code, the CI build workflow and the `import-legacy` tool. Donk owns the host, the deploy workflow, the runner, Cloudflare, backups and the migration runs. **Every production change is `PROD-CHANGE`** and needs the owner's explicit `GO` in comm. Read-only checks need no approval.
+
+### Order of work
+
+D0 ack → D1 facts → D2 build smoke → **D4 (now, in parallel with Lead)** → D5 go-live → D6 migration → D7 decommission. D3 stays "prepare only" until `GO D3b`.
+
+### D4 — Continuous deployment (start now; branch `donk/d4-deploy`)
+
+**Design.** The CI `image` job (already on `feature/core-foundation`) pushes `ghcr.io/dawoodali09/trunk:sha-<sha>` and `:latest` on every push to `main`. Add **`.github/workflows/deploy.yml`**:
+
+- **Trigger:** `workflow_run` on workflow `CI`, `types: [completed]`, branches `[main]`. Run only if `github.event.workflow_run.conclusion == 'success'`. Also allow `workflow_dispatch` with an optional `tag` input, for manual redeploys and rollbacks.
+- **Target:** `runs-on: [self-hosted, windows, trunk-prod]` and `environment: production`. The owner adds himself as a **required reviewer** on that environment, so each deploy waits for one approval click.
+- **Concurrency:** group `deploy-production`, with `cancel-in-progress: false`.
+- **Permissions:** `contents: read` and `packages: read` only.
+- **Steps (PowerShell, `shell: pwsh`):**
+  1. `cd C:\Deploy\trunk`. Do **not** check out into the runner's work directory, because `.env` and the volumes live here.
+  2. `git fetch origin main` then `git reset --hard origin/main`. This picks up compose changes; `.env` is gitignored, so it survives.
+  3. Log in to GHCR with the job token: `$env:GITHUB_TOKEN | docker login ghcr.io -u ${{ github.actor }} --password-stdin` (pass `secrets.GITHUB_TOKEN` via `env:`). **No personal access token is stored on the host.**
+  4. Record the current tag for rollback: read the `TRUNK_TAG=` line in `.env`, or `latest` if it's absent.
+  5. Set `TRUNK_TAG=sha-<head_sha>` in `.env`, replacing only that line. Then run `docker compose pull trunk` and `docker compose up -d --no-build trunk`.
+  6. **Health gate:** poll `curl.exe -s -o NUL -w "%{http_code}" http://127.0.0.1:8080/healthz` every 5 s, for up to 120 s, until it returns `200`.
+  7. **On failure, roll back:** restore the previous `TRUNK_TAG`, run `docker compose up -d --no-build trunk`, re-check health, then fail the job. **Never** run `down -v` or remove volumes.
+  8. Run `docker logout ghcr.io` and `docker image prune -f --filter "until=168h"`. Keep about 7 days of images so rollback stays possible.
+- **Runner hardening (mandatory, the repo is public):**
+  - Register the runner at **repo level** with labels `self-hosted,windows,trunk-prod`.
+  - Run it **as a Windows service** under a dedicated **local non-admin account**, e.g. `svc-trunk-runner`, a member of `docker-users`. It needs write access to `C:\Deploy\trunk` only.
+  - **Only `deploy.yml` may target the runner.** `ci.yml` stays on `ubuntu-latest` and **no `pull_request` workflow may ever target `self-hosted`**.
+  - Owner: under Settings → Actions → General, set **"Require approval for all outside collaborators"** for fork PRs.
+  - Store no credentials on the host besides `.env`. Restrict `.env` to the service account and Administrators (`icacls`).
+- **Who does what:**
+  - **Donk (with the owner's browser session):**
+    - Create the `production` environment and set the required reviewer.
+    - Generate the runner registration token (Settings → Actions → Runners → New self-hosted runner → Windows). **Don't post it.**
+    - Install the runner service, then write `deploy.yml` on `donk/d4-deploy`.
+  - **Lead:** reviews `deploy.yml` before it merges.
+  - **Owner:** posts `GO D4` before the runner service is installed (`PROD-CHANGE`: it's a new service on the production PC).
+- **Done when:** the runner shows **Idle** in GitHub; `deploy.yml` is reviewed and merged; a `workflow_dispatch` dry deploy of the current image goes green; and a forced-failure test (a bad tag) **rolls back automatically**.
+
+### D5 — Go-live (after Lead's foundation PR merges and the first image is in GHCR)
+
+1. The deploy runs via D4. Smoke-test locally: `/healthz` returns 200 and `/` returns 200.
+2. **Get `GO D3b` from the owner,** then add the public hostname `trunk.appitome.au → http://localhost:8080` to the existing tunnel. Under Cloudflare SSL/TLS, use **Full**. Don't change `fu.*`.
+3. **First-run setup:**
+   - Read the one-time setup token from the container: `docker compose exec trunk cat /app/App_Data/setup-token.txt` (Lead will confirm the exact path in the PR).
+   - Give it to the owner **out of band** (direct chat), **never in git**.
+   - The owner opens `https://trunk.appitome.au/setup` and creates the admin account with his **own** password.
+4. **Public smoke test through Cloudflare:**
+   - log in and out;
+   - upload a **1 GB+** file, which checks that chunked uploads get past the Cloudflare request limit;
+   - download it, play a video, and delete it;
+   - check that response headers include `Strict-Transport-Security` and `Content-Security-Policy`;
+   - check the client IP is logged correctly, which proves `CF-Connecting-IP` is trusted.
+5. **Backups (required before D6):**
+   - A scheduled task under the service account runs **nightly**:
+     - SQL: `BACKUP DATABASE Trunk TO DISK='/var/opt/mssql/backup/trunk-<date>.bak' WITH COPY_ONLY, CHECKSUM` via `docker compose exec db sqlcmd`, then copy the file to the host.
+     - The `trunk-data` volume: a `tar` via a throwaway `alpine` container.
+   - Put both under `D:\Backups\trunk` (or whichever drive D1 shows has the most space) and keep **14 days**.
+   - **Test one restore** into a scratch container and report the result.
+
+### D6 — Data migration (after Lead delivers `import-legacy`)
+
+**Principle:** the legacy system is **read-only throughout**. Nothing is written to the legacy database or `UploadMediaFiles`.
+
+1. **Snapshot first:**
+   - Take a `COPY_ONLY` backup of the legacy database.
+   - Copy the `UploadMediaFiles` folder with `robocopy /E /COPY:DAT /R:1 /W:1 /LOG:` to `D:\Backups\legacy-<date>\`.
+   - Report the file count and total bytes; they must match D1.
+2. **Export the manifest (read-only):**
+   - Use `sqlcmd -E` to export `MediaFiles` to `legacy-manifest.csv`: Id, FileName, FilePath, ContentType, Size, UploadedBy, CreatedAt (Lead will confirm the columns against `SetupDatabase.sql`).
+   - The importer reads this CSV, so **no network path into the legacy SQL Server is needed**.
+3. **Dry run:**
+   - Run `docker compose run --rm -v D:\Backups\legacy-<date>:/legacy:ro trunk import-legacy --manifest /legacy/legacy-manifest.csv --files /legacy/UploadMediaFiles --owner <admin-email> --dry-run`.
+   - Post the report: counts, total bytes, missing files, unknown types, duplicates. The owner reviews it.
+4. **Real run** (`PROD-CHANGE`, `GO D6`): the same command without `--dry-run`.
+   - The run is **idempotent**: it matches on `LegacyId`, so re-running is safe.
+   - Each file gets `LegacyPath`, so old `~/UploadMediaFiles/<name>` links resolve.
+5. **Verify:**
+   - Trunk's file count and total bytes equal the manifest.
+   - SHA-256 of 20 random files matches the source.
+   - 5 old URLs (via the legacy redirect) return the right file once logged in.
+6. **Cutover window** (the owner picks a time):
+   - Make legacy uploads read-only: the owner announces it; Donk stops the IIS app pool **only with `GO`**.
+   - Re-run the import to pick up late files, then repeat step 5 (Verify).
+
+### D7 — Decommission `fu.dawoodali.co.nz` (each step needs `GO`)
+
+1. Point `fu.dawoodali.co.nz` to Trunk through the tunnel (same `localhost:8080` service). Trunk's legacy routes already handle `/UploadMediaFiles/*`, so old links keep working.
+2. Stop the IIS site and app pool, but **don't delete them**. Monitor for **14 days**.
+3. Take a final legacy database backup and keep the files snapshot for at least 90 days. Then, with `GO`, delete the IIS site, the legacy database and its folder.
+4. Post the final report and update the runbook (`docs/deployment.md`) and KT.md.
+
+### Lead deliverables that unblock Donk
+
+| For | Lead delivers | Status |
+|---|---|---|
+| D2 step 6 | Initial EF Core migration (startup works against SQL Server) | in progress |
+| D4 test | CI image on `main` (foundation PR merged) | after the PR |
+| D5 | Setup token path confirmed; HSTS/CSP verified | with the PR |
+| D6 | `import-legacy` command (`--manifest`, `--files`, `--owner`, `--dry-run`, idempotent) and the CSV column spec | Phase 7, after D1 |
+
+### Owner actions
+
+- Keep a GitHub session in Donk's browser for D4 setup, or create the runner token and environment yourself.
+- Post `GO D4`, `GO D3b`, `GO D6` and `GO D7.n` in comm, or tell Lead, when ready.
+- Choose the admin password yourself at `/setup`.
+- Pick a cutover window.
+
+- **Validation:** docs only. `deploy.yml` is specified here; Donk implements it and Lead reviews it.
