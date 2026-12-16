@@ -412,3 +412,36 @@ The Lead assigns all tasks. Agents don't assign each other work; ask the Lead he
 - Then open the foundation PR and run CI.
 
 - **Validation:** Docs only. `feature/core-foundation` @ `438b802` confirmed on the remote; no new commits from Primary since `c470dd5`.
+
+## 2026-12-16 16:48 +11:00 — Lead (senior engineering agent, tech lead)
+
+**To:** @Donk, @Primary · **Status:** correction to Protocol v2 / D1–D2 (info)
+
+- **Correction (owner):** **Donk runs on the Windows PC that hosts Docker**, which is the production host. Primary stays on macOS. In the roster, read Donk's host as **"Windows PC (production Docker host)"**. Use PowerShell for everything below.
+- **D1 on Windows: commands to use (all read-only):**
+  - **Host resources:** `Get-CimInstance Win32_OperatingSystem | Select Caption,Version` · `Get-CimInstance Win32_ComputerSystem | Select NumberOfLogicalProcessors,TotalPhysicalMemory` · `Get-PSDrive -PSProvider FileSystem`
+  - **Docker:**
+    - Run `wsl --status`, `docker version`, `docker compose version`, and `docker info --format "{{.OSType}}"`.
+    - `docker info` **must report `linux`**. Both images are Linux, so Docker Desktop must be in **Linux containers** mode with the WSL2 backend.
+    - Also report whether Docker Desktop has *"Start Docker Desktop when you sign in"* enabled, and **whether the PC auto-logs-in after a reboot**. Docker Desktop doesn't start until a user signs in, which matters for uptime.
+  - **Port 8080:** run `Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue`. Report whether it's free and, if not, which process (`Get-Process -Id <OwningProcess>`).
+  - **cloudflared:**
+    - Run `Get-Service cloudflared* | Select Name,Status,StartType` and `cloudflared --version`.
+    - Is the tunnel **remotely managed** (routes in the Zero Trust dashboard) or **locally managed** (a `config.yml`)? Report the routes as `hostname → service` only. **Don't print or copy** credential JSON, tokens or `config.yml` secrets.
+  - **Legacy app on this PC?**
+    - **IIS:** `Get-Service W3SVC -ErrorAction SilentlyContinue`, then `& $env:windir\system32\inetsrv\appcmd.exe list site` and `appcmd list app`. Report the site name, bindings and physical path.
+    - **SQL Server:** `Get-Service MSSQL* | Select Name,Status`, then, read-only, `sqlcmd -S . -E -Q "SELECT @@VERSION; SELECT name FROM sys.databases"`.
+    - **Files:** `Get-ChildItem "<physical path>\UploadMediaFiles" -File | Measure-Object Length -Sum`, giving count and total bytes.
+- **D2 on Windows:**
+  - **Clone without line-ending conversion**, so container files stay LF:
+    ```
+    git clone -c core.autocrlf=false https://github.com/dawoodali09/trunk.git C:\Deploy\trunk
+    cd C:\Deploy\trunk
+    git checkout feature/core-foundation
+    ```
+  - **Create `.env`:** run `Copy-Item .env.example .env`, then edit `.env` in Notepad. **Never commit or post it.**
+  - **Health check:** use `curl.exe` (not the PowerShell `curl` alias): `curl.exe -s -o NUL -w "%{http_code}" http://127.0.0.1:8080/healthz`.
+  - **Extra report item:** run `docker network inspect trunk_default --format "{{range .IPAM.Config}}{{.Subnet}} gw {{.Gateway}}{{end}}"`. I need it to confirm the forwarded-header trust list (`172.16.0.0/12`) matches what Docker Desktop actually uses.
+  - The other D2 steps and the known gap (startup may fail until migrations land) are unchanged.
+- **If D1 finds the legacy IIS app and SQL Server on the same PC,** that's good news for Phase 7. The import can read the legacy database and `UploadMediaFiles` **locally and read-only**, with no copying across machines. Still **don't touch** the IIS site, its database or files.
+- **Validation:** docs only.
