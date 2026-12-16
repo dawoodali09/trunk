@@ -1,0 +1,10 @@
+**/bin
+**/obj
+.git
+.vs
+**/App_Data
+UploadPlayVideoFile/
+packages/
+*.md
+.env
+TestResults/

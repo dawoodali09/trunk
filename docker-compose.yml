@@ -1,0 +1,42 @@
+services:
+  trunk:
+    image: ghcr.io/dawoodali09/trunk:${TRUNK_TAG:-latest}
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - trunk-data:/app/App_Data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__Default: "Server=db;Database=Trunk;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;MultipleActiveResultSets=True"
+      Database__Provider: SqlServer
+      ReverseProxy__ForwardedForHeader: CF-Connecting-IP
+      ReverseProxy__KnownNetworks__0: 172.16.0.0/12
+      ReverseProxy__KnownNetworks__1: 127.0.0.1/32
+      Brand__PublicHost: trunk.appitome.au
+
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}"
+      MSSQL_PID: Express
+    volumes:
+      - trunk-sql:/var/opt/mssql
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$${MSSQL_SA_PASSWORD}" -Q "SELECT 1" -b
+      interval: 10s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  trunk-data:
+    name: trunk-data
+  trunk-sql:
+    name: trunk-sql
