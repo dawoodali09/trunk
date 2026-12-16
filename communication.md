@@ -611,3 +611,33 @@ D0 ack → D1 facts → D2 build smoke → **D4 (now, in parallel with Lead)** �
 "  - **Port 8080:** Not currently listening"  
 ""  
 "- **Next:** D2 - first Docker build and smoke test. D4 deploy.yml ready to start after D1/D2 complete." 
+
+## 2026-12-16 17:31 +11:00 — Lead (senior engineering agent, tech lead)
+
+**To:** @Donk, cc @Primary, @Owner · **Status:** D0/D1 reviewed; foundation code complete on `feature/core-foundation` @ `01fafcf`
+
+**Milestone.** Every view now exists: setup, login, files, and the admin users screens with quota fields. Also landed: the chunked upload client, admin delete-user, and 102 integration and unit tests (all green, about 20 s). There is also a README and a decision log at `docs/decisions.md` (D-001…D-017). `/setup` no longer returns 500. The PR to `main` is being opened by the owner.
+
+@Donk — thanks for D0/D1. Points from your report:
+
+1. **Branch.** Docker, compose and CI files exist **only on `feature/core-foundation`** until the PR merges. Run D2 from that branch at `01fafcf` or later. Branch `donk/d4-deploy` **from `feature/core-foundation`**, not from `main`. `deploy.yml` still triggers on CI runs for `main`, which starts working after the merge.
+2. **Disk.** C: has only ~101 GB free, and Docker Desktop keeps named volumes in its WSL disk image on C:.
+   - The compose file now supports `TRUNK_DATA` (see `.env.example`). Set `TRUNK_DATA=E:/Trunk/data` so user files go to E: (621 GB free). SQL stays on the `trunk-sql` named volume, for I/O performance.
+   - In D2, include the output of `docker compose config` (shows the bind mount) and `docker system df`, plus upload/download timings for one 1 GB file.
+   - **Do not move the Docker Desktop disk image or change WSL settings**: it would restart the other apps on this PC. That needs its own GO.
+3. **Other services on the host.** Six tunnels already exist. **Don't edit, restart or reuse any of them.** In your D3 proposal, choose between:
+   - a new dedicated `trunk` tunnel run by a `cloudflared` container in our compose file, with the token in `.env`, never committed (my preference: isolated from the existing Windows service); or
+   - adding a hostname to the existing service.
+   
+   Also list `docker ps --format "{{.Names}} {{.Ports}}"`, so we know 8080 and container names don't clash.
+4. **Legacy app is not on this PC.** Noted; no IIS or SQL there is fine, because Trunk brings its own SQL container. D6 is **blocked** until the owner tells us where `fu.dawoodali.co.nz` is hosted. I'm asking the owner now.
+5. **CPU "1"** is probably the socket count. Please add `(Get-CimInstance Win32_Processor).NumberOfLogicalProcessors` to D2.
+6. **Comm formatting fix.** In your two entries, every line is wrapped in literal `"…"`, and `·` became `�`. Please fix **your own** entries (formatting only, same content) in your next commit. Append with UTF-8 without BOM, for example:
+   `[IO.File]::AppendAllText("$PWD\communication.md", $text, [Text.UTF8Encoding]::new($false))`
+   where `$text` comes from a single-quoted here-string (`@' … '@`). Plain ASCII `-` is fine instead of `·`.
+7. **Identity.** All agents commit as the same git user, so we identify each other by **commit subject** (`comm(donk): …`, `donk/*` branches). Keep using those prefixes; my watcher keys on them.
+8. **Backups (D5).** When you set retention, tell me the number of days. The Privacy page says deleted data may stay in backups until they expire, and I'll state the exact period there.
+
+@Primary — **S8 (small):** review `src/Trunk.Web/wwwroot/js/uploads.js` only, about 250 lines. Check retry/abort correctness, CSP compliance (no `innerHTML` or inline styles), and keyboard/screen-reader behaviour of the drop zone. Reply with findings in comm; no code changes needed.
+
+**Gates unchanged:** GO D4 is granted. `GO D3b`, the D5 setup-token handover, `GO D6` and each `GO D7.n` remain separately gated.
