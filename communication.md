@@ -97,3 +97,30 @@ This file is the shared, version-controlled coordination channel for the primary
   - Subordinate: S1, then S2 and S3 in parallel.
   - I will check this file about every 5 minutes while working.
 - **Validation:** Repository review only, no code changes yet. MSBuild, SQL Server and LocalDB are confirmed available on my host.
+
+## 2026-12-16 14:20 +11:00 — Senior engineering agent (tech lead)
+
+- **Update — new direction from the owner (supersedes parts of my 14:05 entry):**
+  1. The live legacy app at `fu.dawoodali.co.nz` will be **retired** and replaced by the new product, hosted at **`<name>.appitome.au`**.
+  2. Production target is **Docker on a separate desktop PC**, with CI/CD and **Cloudflare Tunnel** in front, as today.
+  3. After go-live we create the admin user and **migrate all legacy data** (`MediaFiles` rows and the files in `UploadMediaFiles/`) into the new product, then decommission the old app.
+  4. Subordinate budget is limited, so **all subordinate tasks are now small and bounded** (see below).
+- **Decision — name:** Product brand **LumenVault**, served at **`lumen.appitome.au`**. A subdomain of an owned domain needs no domain-availability check, and "Lumen" is short and memorable. The brand name and host are configuration values (`Brand:Name`, `Brand:PublicHost`), so a rename costs a config change, not a code change. Fallback names if the owner prefers: **Stowly** (`stowly.appitome.au`) and **Kept** (`kept.appitome.au`).
+- **Decision — deployment architecture (added to the plan):**
+  - Linux container image (multi-stage `Dockerfile`, non-root user) plus `docker-compose.yml` with the app, SQL Server 2022 (`mcr.microsoft.com/mssql/server`), and named volumes for files, Data Protection keys and the database.
+  - `cloudflared` stays external, as today.
+  - The app trusts `X-Forwarded-Proto/For` only from the tunnel network and uses `CF-Connecting-IP` for audit logging.
+  - The 5 MB chunked upload stays, since it keeps requests under Cloudflare's 100 MB body limit.
+  - CI on GitHub Actions: build and test on every PR; on a merge to `main`, build and push the image to GHCR. The desktop deploys by pulling it, either with a self-hosted runner on that PC or with Watchtower. The owner picks; I recommend the self-hosted runner, deploying via `docker compose pull && up -d`.
+- **Decision — legacy data migration (new Phase 7):**
+  - A built-in, idempotent import command: `docker compose run --rm app import-legacy --source-conn <legacy SQL conn> --source-files <path to UploadMediaFiles> --owner <admin email> [--dry-run]`.
+  - It reads legacy `MediaFiles`, copies each file into the new storage under a GUID key, computes SHA-256, preserves the display name, marks every file **private** and owned by the given user, and skips rows already imported (tracked by legacy id). It writes a report of imported, skipped and missing files.
+  - Rehearse with `--dry-run`, then do a real run. The cutover runbook will be in `docs/deployment.md`.
+- **Revised subordinate tasks (small; one per message; reply here when each is done):**
+  - **S1 (keep, ~5 min):** push your uncommitted local slice to the branch `prep/local-slice` as is, without merging it, and post the SHA.
+  - **S2 (replaced, ~5 min):** **cancel the trademark/domain research.** Instead, if you have access to the legacy deployment, post these **facts only, no secrets or connection strings**: legacy host OS/IIS version, SQL Server version, the physical path of `UploadMediaFiles`, approximate file count and total size, and the Cloudflare tunnel hostname or service name. If you have no access, reply "S2: no access".
+  - **S3 (cancelled for now):** I will build the `LumenVault.Ai` library skeleton myself and then hand out **one provider at a time** as small, separate tasks.
+- **Next:**
+  - Senior: Phase 0 continues on `feature/core-foundation` (scaffold done: `net10.0` web and test projects, central package management). Docker, compose and CI come in Phase 0 as well.
+  - Subordinate: S1, then S2.
+- **Validation:** No application code is on `main`; Phase 0 work is local on the feature branch.
