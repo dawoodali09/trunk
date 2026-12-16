@@ -33,4 +33,17 @@
     document.querySelectorAll('[data-width]').forEach((el) => {
         el.style.width = Math.min(100, Math.max(0, Number(el.dataset.width) || 0)) + '%';
     });
+
+    // Show an element only while a radio group has a given value: <div data-show-when="QuotaMode=Custom">
+    document.querySelectorAll('[data-show-when]').forEach((el) => {
+        const [name, value] = el.dataset.showWhen.split('=');
+        const form = el.closest('form') || document;
+        const radios = form.querySelectorAll('input[type="radio"][name="' + name + '"]');
+        const update = () => {
+            const checked = form.querySelector('input[type="radio"][name="' + name + '"]:checked');
+            el.classList.toggle('is-hidden', !checked || checked.value !== value);
+        };
+        radios.forEach((r) => r.addEventListener('change', update));
+        update();
+    });
 })();

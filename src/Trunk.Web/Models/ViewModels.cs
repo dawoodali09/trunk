@@ -59,8 +59,8 @@ public sealed class FilesIndexViewModel
 }
 
 public sealed record StartUploadRequest(
-    [property: Required, StringLength(512)] string FileName,
-    [property: Range(1, long.MaxValue)] long SizeBytes);
+    [Required, StringLength(512)] string FileName,
+    [Range(1, long.MaxValue)] long SizeBytes);
 
 public sealed class ErrorViewModel
 {

@@ -1,0 +1,53 @@
+@model SetupViewModel
+@{
+    ViewData["Title"] = "First-run setup";
+    var brand = BrandOptions.Value;
+}
+
+<div class="auth-container">
+    <div class="auth-card wide">
+        <div class="auth-header">
+            <div class="auth-icon"><img src="~/img/trunk-mark.svg" alt="" width="40" height="40" /></div>
+            <h1>Set up @brand.Name</h1>
+            <p>Create the first administrator account. This page is available only until that account exists.</p>
+        </div>
+
+        <form method="post" asp-action="Index" class="auth-form" novalidate>
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+            <div class="form-group">
+                <label asp-for="Token"></label>
+                <input asp-for="Token" class="form-control" autocomplete="off" spellcheck="false" autofocus />
+                <div class="form-text">The token is in <code>App_Data/setup-token.txt</code> on the server (for Docker: <code>docker compose exec trunk cat /app/App_Data/setup-token.txt</code>). It is never shown in the browser or logs.</div>
+                <span asp-validation-for="Token" class="text-danger"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="Email"></label>
+                <input asp-for="Email" class="form-control" autocomplete="email" />
+                <span asp-validation-for="Email" class="text-danger"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="DisplayName"></label>
+                <input asp-for="DisplayName" class="form-control" autocomplete="name" />
+                <span asp-validation-for="DisplayName" class="text-danger"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="Password"></label>
+                <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                <div class="form-text">At least 12 characters. A passphrase of several words is easiest to remember.</div>
+                <span asp-validation-for="Password" class="text-danger"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="ConfirmPassword"></label>
+                <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+                <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+            </div>
+
+            <button type="submit" class="btn-brand w-100">Create administrator</button>
+        </form>
+    </div>
+</div>

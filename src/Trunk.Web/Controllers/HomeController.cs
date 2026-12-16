@@ -29,11 +29,13 @@ public sealed class HomeController : Controller
     [HttpGet("privacy")]
     public IActionResult Privacy() => View();
 
-    [HttpGet("home/status/{code:int}")]
+    [Route("home/status/{code:int}")]
+    [IgnoreAntiforgeryToken]
     public IActionResult Status(int code) =>
         View("Error", new ErrorViewModel { StatusCode = code, RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
 
     [Route("home/error")]
+    [IgnoreAntiforgeryToken]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error() =>
         View(new ErrorViewModel { StatusCode = 500, RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });

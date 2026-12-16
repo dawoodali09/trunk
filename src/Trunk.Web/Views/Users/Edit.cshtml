@@ -1,0 +1,98 @@
+@model EditUserViewModel
+@{
+    ViewData["Title"] = $"Edit {Model.DisplayName}";
+    var effective = Model.QuotaMode == QuotaMode.Custom && Model.QuotaGb is null
+        ? Model.DefaultQuotaBytes
+        : QuotaPolicy.Effective(Model.ToQuotaBytes(), Model.DefaultQuotaBytes);
+}
+
+<div class="page-header page-header-actions">
+    <div>
+        <h2>@Model.DisplayName</h2>
+        <p>@Model.UserName · @Model.FileCount @(Model.FileCount == 1 ? "file" : "files") · @QuotaPolicy.Format(Model.UsedBytes) used@(effective == 0 ? "" : $" of {QuotaPolicy.Format(effective)}")</p>
+    </div>
+    <a class="btn-action" asp-action="Index">&larr; All users</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <section class="content-card">
+            <h3>Profile, access and quota</h3>
+            <form method="post" asp-action="Edit" asp-route-id="@Model.Id" class="auth-form" novalidate>
+                <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+
+                <div class="form-group">
+                    <label asp-for="Email"></label>
+                    <input asp-for="Email" class="form-control" autocomplete="off" />
+                    <span asp-validation-for="Email" class="text-danger"></span>
+                </div>
+
+                <div class="form-group">
+                    <label asp-for="DisplayName"></label>
+                    <input asp-for="DisplayName" class="form-control" autocomplete="off" />
+                    <span asp-validation-for="DisplayName" class="text-danger"></span>
+                </div>
+
+                <partial name="_QuotaFields" model="Model" />
+
+                <div class="form-group">
+                    <label class="checkbox-label">
+                        <input asp-for="IsDisabled" disabled="@Model.IsSelf" />
+                        <span>@Html.DisplayNameFor(m => m.IsDisabled) <small class="text-muted">(blocks sign-in and ends existing sessions within a minute)</small></span>
+                    </label>
+                    @if (Model.IsSelf)
+                    {
+                        <div class="form-text">You can't disable your own account.</div>
+                    }
+                </div>
+
+                <button type="submit" class="btn-brand inline">Save changes</button>
+            </form>
+        </section>
+    </div>
+
+    <div class="col-lg-5">
+        <section class="content-card">
+            <h3>Reset password</h3>
+            <form method="post" asp-action="ResetPassword" asp-route-id="@Model.Id" class="auth-form" novalidate>
+                <div class="form-group">
+                    <label for="NewPassword">New password</label>
+                    <input id="NewPassword" name="NewPassword" type="password" class="form-control" autocomplete="new-password" minlength="12" required />
+                </div>
+                <div class="form-group">
+                    <label for="ConfirmPassword">Confirm new password</label>
+                    <input id="ConfirmPassword" name="ConfirmPassword" type="password" class="form-control" autocomplete="new-password" minlength="12" required />
+                    <div class="form-text">At least 12 characters. This also clears any lockout.</div>
+                </div>
+                <button type="submit" class="btn-action">Reset password</button>
+            </form>
+        </section>
+
+        @if (Model.IsLockedOut)
+        {
+            <section class="content-card mt-4">
+                <h3>Locked out</h3>
+                <p>This account is locked after too many failed sign-in attempts.</p>
+                <form method="post" asp-action="Unlock" asp-route-id="@Model.Id">
+                    <button type="submit" class="btn-action">Unlock account</button>
+                </form>
+            </section>
+        }
+
+        @if (!Model.IsSelf)
+        {
+            <section class="content-card danger-zone mt-4">
+                <h3>Delete user</h3>
+                <p>Permanently deletes this account and <strong>all @Model.FileCount of their files</strong>. This can't be undone.</p>
+                <form method="post" asp-action="Delete" asp-route-id="@Model.Id" class="auth-form"
+                      data-confirm="Delete @Model.Email and all their files permanently?">
+                    <div class="form-group">
+                        <label for="confirmEmail">Type <strong>@Model.Email</strong> to confirm</label>
+                        <input id="confirmEmail" name="confirmEmail" type="text" class="form-control" autocomplete="off" autocapitalize="none" spellcheck="false" required />
+                    </div>
+                    <button type="submit" class="btn-action btn-delete">Delete user and files</button>
+                </form>
+            </section>
+        }
+    </div>
+</div>

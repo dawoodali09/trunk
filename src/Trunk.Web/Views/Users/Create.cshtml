@@ -1,0 +1,50 @@
+@model CreateUserViewModel
+@{
+    ViewData["Title"] = "Add user";
+}
+
+<div class="auth-container">
+    <div class="auth-card wide">
+        <div class="auth-header">
+            <h1>Add user</h1>
+            <p>The user signs in with their email or username and the temporary password, and should change it from the Password page.</p>
+        </div>
+
+        <form method="post" asp-action="Create" class="auth-form" novalidate>
+            <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+
+            <div class="form-group">
+                <label asp-for="Email"></label>
+                <input asp-for="Email" class="form-control" autocomplete="off" autofocus />
+                <span asp-validation-for="Email" class="text-danger"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="UserName"></label>
+                <input asp-for="UserName" class="form-control" autocomplete="off" autocapitalize="none" spellcheck="false" />
+                <div class="form-text">Leave blank to use the email address.</div>
+                <span asp-validation-for="UserName" class="text-danger"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="DisplayName"></label>
+                <input asp-for="DisplayName" class="form-control" autocomplete="off" />
+                <span asp-validation-for="DisplayName" class="text-danger"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="Password"></label>
+                <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                <div class="form-text">At least 12 characters. Share it with the user over a secure channel, not plain email.</div>
+                <span asp-validation-for="Password" class="text-danger"></span>
+            </div>
+
+            <partial name="_QuotaFields" model="Model" />
+
+            <div class="form-actions">
+                <button type="submit" class="btn-brand inline">Create user</button>
+                <a class="btn-action" asp-action="Index">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>

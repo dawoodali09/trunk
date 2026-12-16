@@ -121,6 +121,7 @@ services.AddRateLimiter(o =>
 });
 
 services.AddControllersWithViews(o => o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+services.AddProblemDetails();
 services.AddHealthChecks();
 
 services.AddSingleton<IFileStore, LocalFileStore>();
@@ -135,11 +136,12 @@ var app = builder.Build();
 app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/home/error");
+    app.UseWhen(IsApi, api => api.UseExceptionHandler());
+    app.UseWhen(ctx => !IsApi(ctx), pages => pages.UseExceptionHandler("/home/error"));
     app.UseHsts();
 }
 
-app.UseStatusCodePagesWithReExecute("/home/status/{0}");
+app.UseWhen(ctx => !IsApi(ctx), pages => pages.UseStatusCodePagesWithReExecute("/home/status/{0}"));
 app.UseSecurityHeaders();
 app.UseHttpsRedirection();
 app.UseRouting();
@@ -156,6 +158,8 @@ app.MapControllerRoute(
 
 await DatabaseInitializer.InitializeAsync(app.Services);
 await app.RunAsync();
+
+static bool IsApi(HttpContext ctx) => ctx.Request.Path.StartsWithSegments("/api");
 
 static CookieSecurePolicy CookiePolicy(IConfiguration config) =>
     config.GetValue("Security:RequireSecureCookies", true) ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;

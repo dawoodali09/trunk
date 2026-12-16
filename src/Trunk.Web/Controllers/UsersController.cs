@@ -95,6 +95,20 @@ public sealed class UsersController(UserAdminService admin) : Controller
         return RedirectToAction(nameof(Edit), new { id });
     }
 
+    [HttpPost("{id}/delete")]
+    public async Task<IActionResult> Delete(string id, string? confirmEmail, CancellationToken ct)
+    {
+        var result = await admin.DeleteAsync(id, confirmEmail, User.RequireUserId(), ct);
+        if (!result.Succeeded)
+        {
+            TempData["Error"] = string.Join(" ", result.Errors);
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
+        TempData["Success"] = "User and all their files were deleted.";
+        return RedirectToAction(nameof(Index));
+    }
+
     private async Task<IActionResult> RedisplayAsync(EditUserViewModel posted, CancellationToken ct)
     {
         var current = await admin.GetForEditAsync(posted.Id, User.RequireUserId(), ct);

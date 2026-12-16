@@ -22,6 +22,7 @@ public sealed record AdminResult(bool Succeeded, IReadOnlyList<string> Errors, s
 public sealed class UserAdminService(
     AppDbContext db,
     UserManager<ApplicationUser> users,
+    IFileStore store,
     IOptions<StorageOptions> storage,
     TimeProvider clock,
     ILogger<UserAdminService> logger)
@@ -213,6 +214,70 @@ public sealed class UserAdminService(
         await users.ResetAccessFailedCountAsync(user);
         logger.LogInformation("Admin {ActorId} unlocked user {UserId}.", actorId, user.Id);
         return AdminResult.Ok(user.Id);
+    }
+
+    /// <summary>
+    /// Permanently deletes the account and every file it owns. The caller must type the user's email to confirm.
+    /// </summary>
+    public async Task<AdminResult> DeleteAsync(string id, string? confirmEmail, string actorId, CancellationToken ct)
+    {
+        var user = await users.FindByIdAsync(id);
+        if (user is null)
+        {
+            return AdminResult.Fail("User not found.");
+        }
+
+        if (user.Id == actorId)
+        {
+            return AdminResult.Fail("You cannot delete your own account.");
+        }
+
+        if (!string.Equals(confirmEmail?.Trim(), user.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            return AdminResult.Fail("Type the user's email address exactly to confirm deletion.");
+        }
+
+        if (await users.IsInRoleAsync(user, Roles.Admin) && !user.IsDisabled && await ActiveAdminCountAsync(ct) <= 1)
+        {
+            return AdminResult.Fail("At least one active administrator is required.");
+        }
+
+        var keys = await db.Files.Where(f => f.OwnerId == id).Select(f => f.StorageKey).ToListAsync(ct);
+        IdentityResult? deleted = null;
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await db.Files.Where(f => f.OwnerId == id).ExecuteDeleteAsync(ct);
+            deleted = await users.DeleteAsync(user);
+            if (deleted.Succeeded)
+            {
+                await tx.CommitAsync(ct);
+            }
+        });
+
+        if (deleted is not { Succeeded: true })
+        {
+            return deleted is null ? AdminResult.Fail("The user could not be deleted.") : AdminResult.From(deleted);
+        }
+
+        var orphaned = 0;
+        foreach (var key in keys)
+        {
+            try
+            {
+                await store.DeleteAsync(key, ct);
+            }
+            catch (IOException ex)
+            {
+                orphaned++;
+                logger.LogWarning(ex, "Content {StorageKey} of deleted user {UserId} could not be removed.", key, id);
+            }
+        }
+
+        logger.LogInformation("Admin {ActorId} deleted user {UserId} and {FileCount} files ({Orphaned} contents left on disk).",
+            actorId, id, keys.Count, orphaned);
+        return AdminResult.Ok();
     }
 
     private async Task<List<string>> AdminIdsAsync(CancellationToken ct) =>

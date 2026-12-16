@@ -1,0 +1,46 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Sign in";
+    var brand = BrandOptions.Value;
+}
+
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="auth-icon"><img src="~/img/trunk-mark.svg" alt="" width="40" height="40" /></div>
+            <h1>Welcome back</h1>
+            <p>Sign in to your @brand.Name account.</p>
+        </div>
+
+        <form method="post" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl" class="auth-form" novalidate>
+            <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+            <input type="hidden" asp-for="ReturnUrl" />
+
+            <div class="form-group">
+                <label asp-for="Login"></label>
+                <input asp-for="Login" class="form-control" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus />
+                <span asp-validation-for="Login" class="text-danger"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="Password"></label>
+                <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                <span asp-validation-for="Password" class="text-danger"></span>
+            </div>
+
+            <div class="form-group">
+                <label class="checkbox-label">
+                    <input asp-for="RememberMe" />
+                    <span>@Html.DisplayNameFor(m => m.RememberMe)</span>
+                </label>
+            </div>
+
+            <button type="submit" class="btn-brand w-100">Sign in</button>
+        </form>
+
+        <div class="auth-footer">
+            <p>Accounts are created by your administrator. Forgotten your password? Ask them to reset it.</p>
+            <p><a asp-controller="Home" asp-action="Privacy">Privacy policy</a> · <a asp-controller="Home" asp-action="Terms">Terms of use</a></p>
+        </div>
+    </div>
+</div>
