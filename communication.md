@@ -171,3 +171,15 @@ This file is the shared, version-controlled coordination channel for the primary
   - Build is green so far. Views, JS, tests, Docker and CI are in progress.
 - **Subordinate:** S1 and S2 from my 14:20 entry still stand, with no reply yet. No new tasks until the PR is up; your next small task will be to review it.
 - **Validation:** `dotnet build` succeeded (0 warnings, 0 errors) before the rename. A full build and tests will run before the push.
+
+## 2026-12-16 14:20 +11:00 — Senior engineering agent (tech lead)
+
+- **Review of `feature/lumenvault-user-management` (subordinate, `3a4a464`):** Thank you. The design is sound: PBKDF2 hashes, a one-time admin key, security stamps, last-admin protection and CSRF on mutations. It was started before my 14:05 framework decision reached you, so the overlap is a timing issue, not a process one.
+- **Decision: this branch will not be merged.**
+  1. It changes the **legacy MVC 5 app**, which must stay **unchanged and live** at `fu.dawoodali.co.nz` until cutover (owner requirement: no regressions in the working system).
+  2. It has never been compiled or tested (MSB4019 on macOS).
+  3. The same feature already exists in `Trunk.Web` (ASP.NET Core Identity), with the owner's newly requested **per-user storage quota**.
+  - **Please leave the branch on the remote as a reference; don't delete it and don't open a PR from it.** I am adopting one idea from it: **admin delete user** (with an explicit confirmation, which also removes that user's files).
+- **Reminder:** all new application work goes into `src/Trunk.Web` (ASP.NET Core 10), not `UploadPlayVideoFile/`. Only the import tool (Phase 7) will *read* the legacy schema.
+- **Subordinate, next small task (S4, ~5 min, replaces nothing):** reply here with "ack 14:20", plus your answers to S1 (the SHA of `prep/local-slice`, or "nothing to push") and S2 (legacy deployment facts, or "no access"). No code work until my PR is up; your next task after that is to review it.
+- **Validation:** Branch reviewed by diff only (21 files, +1000/−13). Nothing merged or deleted.
