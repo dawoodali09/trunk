@@ -5,6 +5,13 @@
     var unlimited = Model.QuotaBytes == 0;
     var percent = unlimited ? 0 : Math.Min(100, Model.UsedBytes * 100.0 / Model.QuotaBytes);
     var accept = string.Join(",", Model.AllowedExtensions);
+    var filter = Model.Filter;
+    var returnUrl = Url.Action("Index", "Files", filter.ToRouteValues(files.Page)) ?? "/files";
+    var kinds = new (FileKind Kind, string Label)[] { (FileKind.Video, "Videos"), (FileKind.Image, "Images"), (FileKind.Document, "Documents"), (FileKind.Archive, "Archives"), (FileKind.Other, "Other") };
+    var sizes = new (FileSizeRange Size, string Label)[] { (FileSizeRange.Small, "Under 10 MB"), (FileSizeRange.Medium, "10 MB – 100 MB"), (FileSizeRange.Large, "Over 100 MB") };
+    var sorts = new (FileSort Sort, string Label)[] { (FileSort.Newest, "Newest first"), (FileSort.Oldest, "Oldest first"), (FileSort.Name, "Name A–Z"), (FileSort.Largest, "Largest first"), (FileSort.Smallest, "Smallest first") };
+    string Lower(Enum value) => value.ToString().ToLowerInvariant();
+    string? IsoDate(DateOnly? date) => date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 }
 
 <div class="page-header">
@@ -53,10 +60,77 @@
 <div class="files-section">
     <div class="section-header">
         <h2>Your files</h2>
-        <span class="file-count">@files.TotalCount @(files.TotalCount == 1 ? "file" : "files")</span>
+        <span class="file-count">
+            @if (filter.IsFiltered)
+            {
+                @($"{files.TotalCount} of {Model.LibraryCount} {(Model.LibraryCount == 1 ? "file" : "files")}")
+            }
+            else
+            {
+                @($"{files.TotalCount} {(files.TotalCount == 1 ? "file" : "files")}")
+            }
+        </span>
     </div>
 
-    @if (files.TotalCount == 0)
+    @if (Model.LibraryCount > 0)
+    {
+        <form method="get" asp-action="Index" class="file-filters" role="search" aria-label="Search and filter your files" data-autosubmit>
+            <div class="filter-field filter-search">
+                <label for="q">Search</label>
+                <input id="q" name="q" type="search" value="@filter.Q" class="form-control" maxlength="@FileQuery.MaxSearchLength" placeholder="File name" autocomplete="off" />
+            </div>
+            <div class="filter-field">
+                <label for="kind">Type</label>
+                <select id="kind" name="kind" class="form-select">
+                    <option value="">All types</option>
+                    @foreach (var (kind, label) in kinds)
+                    {
+                        var count = Model.KindCounts.GetValueOrDefault(kind);
+                        if (count > 0 || filter.Kind == kind)
+                        {
+                            <option value="@Lower(kind)" selected="@(filter.Kind == kind)">@label (@count)</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div class="filter-field">
+                <label for="size">Size</label>
+                <select id="size" name="size" class="form-select">
+                    <option value="">Any size</option>
+                    @foreach (var (size, label) in sizes)
+                    {
+                        <option value="@Lower(size)" selected="@(filter.Size == size)">@label</option>
+                    }
+                </select>
+            </div>
+            <div class="filter-field">
+                <label for="from">Uploaded from</label>
+                <input id="from" name="from" type="date" value="@IsoDate(filter.From)" class="form-control" />
+            </div>
+            <div class="filter-field">
+                <label for="to">Uploaded to</label>
+                <input id="to" name="to" type="date" value="@IsoDate(filter.To)" class="form-control" />
+            </div>
+            <div class="filter-field">
+                <label for="sort">Sort</label>
+                <select id="sort" name="sort" class="form-select">
+                    @foreach (var (sort, label) in sorts)
+                    {
+                        <option value="@(sort == FileSort.Newest ? "" : Lower(sort))" selected="@(filter.Sort == sort)">@label</option>
+                    }
+                </select>
+            </div>
+            <div class="filter-actions">
+                <button type="submit" class="btn-action">Apply</button>
+                @if (filter.IsFiltered || filter.Sort != FileSort.Newest)
+                {
+                    <a class="btn-action" asp-action="Index">Clear</a>
+                }
+            </div>
+        </form>
+    }
+
+    @if (Model.LibraryCount == 0)
     {
         <div class="empty-state">
             <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -65,6 +139,13 @@
             </svg>
             <h3>No files uploaded yet</h3>
             <p>Add files above to get started.</p>
+        </div>
+    }
+    else if (files.TotalCount == 0)
+    {
+        <div class="empty-state">
+            <h3>No files match</h3>
+            <p>Try a different search or <a asp-action="Index">clear the filters</a>.</p>
         </div>
     }
     else
@@ -121,6 +202,7 @@
                             <span class="label">Download</span>
                         </a>
                         <form method="post" asp-action="Delete" asp-route-id="@file.Id" data-confirm="Delete @file.DisplayName? This can't be undone.">
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
                             <button type="submit" class="btn-action btn-delete" title="Delete @file.DisplayName">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                     <polyline points="3 6 5 6 21 6"></polyline>
@@ -139,12 +221,12 @@
             <nav class="pager" aria-label="Pages">
                 @if (files.HasPrevious)
                 {
-                    <a asp-action="Index" asp-route-page="@(files.Page - 1)" rel="prev">&larr; Newer</a>
+                    <a asp-action="Index" asp-all-route-data="filter.ToRouteValues(files.Page - 1)" rel="prev">&larr; Previous</a>
                 }
                 <span class="current" aria-current="page">Page @files.Page of @files.TotalPages</span>
                 @if (files.HasNext)
                 {
-                    <a asp-action="Index" asp-route-page="@(files.Page + 1)" rel="next">Older &rarr;</a>
+                    <a asp-action="Index" asp-all-route-data="filter.ToRouteValues(files.Page + 1)" rel="next">Next &rarr;</a>
                 }
             </nav>
         }

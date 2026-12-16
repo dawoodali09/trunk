@@ -173,3 +173,17 @@ Format: **Context** → **Decision** → **Consequences**. Owner = Dawood; Lead 
   - All migrated files belong to one nominated account.
   - Files on disk that are not in the manifest are reported but not imported. The old app never showed them.
   - The runbook is in `docs/migration.md`.
+
+## D-019 File search and filters
+*2026-12-16 · accepted*
+
+- **Decision:**
+  - Search runs on the server, as one owner-scoped database query. Each word in the search box must appear in the file name (AND). Words are matched with `LIKE` and `%`, `_`, `[` and `\` are escaped, so they are taken literally.
+  - The search text is trimmed, limited to 100 characters and at most 5 words. Unknown filter values are ignored rather than shown as errors.
+  - Filters: type (only types the user actually has are offered, with counts), size (under 10 MB, 10–100 MB, 100 MB and over), and an inclusive upload date range. Sort: newest, oldest, name, largest, smallest, with a stable tie-break.
+  - All filters live in the query string (`/files?q=…&kind=…`), so results can be bookmarked and survive paging and the browser's back button. Empty fields are left out of the URL.
+  - After a delete, the app returns to the filtered list only when the return link is exactly `/files` or `/files?…`. Anything else goes to `/files`, so the form can't be used as an open redirect.
+- **Consequences:**
+  - No schema change. The existing `(OwnerId, UploadedUtc)` index serves the default order. A full-text index can be added if libraries grow very large.
+  - Dates are UTC days. A per-user time zone is a follow-up.
+  - Name search is case-insensitive on both SQL Server (default collation) and SQLite (ASCII only).

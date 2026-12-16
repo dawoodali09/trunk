@@ -46,4 +46,21 @@
         radios.forEach((r) => r.addEventListener('change', update));
         update();
     });
+
+    // GET filter forms: <form data-autosubmit> applies dropdown changes immediately and leaves empty fields out of the URL.
+    document.querySelectorAll('form[data-autosubmit]').forEach((form) => {
+        form.querySelectorAll('select').forEach((select) => {
+            select.addEventListener('change', () => form.requestSubmit());
+        });
+        form.addEventListener('submit', () => {
+            form.querySelectorAll('input[name], select[name]').forEach((field) => {
+                if (field.value === '') field.disabled = true;
+            });
+        });
+    });
+
+    // Re-enable fields disabled above when the page is restored from the back/forward cache.
+    window.addEventListener('pageshow', () => {
+        document.querySelectorAll('form[data-autosubmit] [disabled]').forEach((field) => { field.disabled = false; });
+    });
 })();

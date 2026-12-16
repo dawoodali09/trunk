@@ -18,22 +18,67 @@ public sealed class FileLibraryService(AppDbContext db, IFileStore store, ILogge
 {
     public const int MaxPageSize = 100;
 
-    public async Task<PagedResult<StoredFile>> ListAsync(string ownerId, int page, int pageSize, CancellationToken ct)
+    public async Task<PagedResult<StoredFile>> ListAsync(string ownerId, FileQuery filter, int page, int pageSize, CancellationToken ct)
     {
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
         page = Math.Max(1, page);
+        filter = filter.Normalize();
 
         var query = db.Files.AsNoTracking().Where(f => f.OwnerId == ownerId);
+        foreach (var term in filter.Terms)
+        {
+            var pattern = FileQuery.LikeContains(term);
+            query = query.Where(f => EF.Functions.Like(f.DisplayName, pattern, @"\"));
+        }
+
+        if (filter.Kind is { } kind)
+        {
+            query = query.Where(f => f.Kind == kind);
+        }
+
+        query = filter.Size switch
+        {
+            FileSizeRange.Small => query.Where(f => f.SizeBytes < FileQuery.SmallLimitBytes),
+            FileSizeRange.Medium => query.Where(f => f.SizeBytes >= FileQuery.SmallLimitBytes && f.SizeBytes < FileQuery.LargeFromBytes),
+            FileSizeRange.Large => query.Where(f => f.SizeBytes >= FileQuery.LargeFromBytes),
+            _ => query,
+        };
+
+        if (filter.From is { } from)
+        {
+            var start = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            query = query.Where(f => f.UploadedUtc >= start);
+        }
+
+        if (filter.To is { } to && to < DateOnly.MaxValue)
+        {
+            var end = to.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            query = query.Where(f => f.UploadedUtc < end);
+        }
+
         var total = await query.CountAsync(ct);
-        var items = await query
-            .OrderByDescending(f => f.UploadedUtc)
-            .ThenBy(f => f.Id)
+        var ordered = filter.Sort switch
+        {
+            FileSort.Oldest => query.OrderBy(f => f.UploadedUtc).ThenBy(f => f.Id),
+            FileSort.Name => query.OrderBy(f => f.DisplayName).ThenBy(f => f.Id),
+            FileSort.Largest => query.OrderByDescending(f => f.SizeBytes).ThenBy(f => f.Id),
+            FileSort.Smallest => query.OrderBy(f => f.SizeBytes).ThenBy(f => f.Id),
+            _ => query.OrderByDescending(f => f.UploadedUtc).ThenBy(f => f.Id),
+        };
+        var items = await ordered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
 
         return new PagedResult<StoredFile>(items, page, pageSize, total);
     }
+
+    /// <summary>Number of the owner's files per kind, for the type filter.</summary>
+    public async Task<IReadOnlyDictionary<FileKind, int>> CountByKindAsync(string ownerId, CancellationToken ct) =>
+        await db.Files.Where(f => f.OwnerId == ownerId)
+            .GroupBy(f => f.Kind)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Count, ct);
 
     public Task<StoredFile?> FindOwnedAsync(string ownerId, Guid id, CancellationToken ct) =>
         db.Files.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id && f.OwnerId == ownerId, ct);

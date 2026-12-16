@@ -49,12 +49,12 @@ The scope is broad. Review the current repository and local worktree first, then
 | 1 Branding, honest public pages | Done: Trunk logo/favicon, Home, Features, Guide, About, Contact, Terms, Privacy; a test blocks environmental claims |
 | 2 Users, roles, quotas | Done: admin create/edit/disable/unlock/reset/delete; quota default / unlimited / custom GB; enforced at upload start and completion (507) |
 | 3–4 Per-user AI config and AI organisation | Not started (Privacy page already states AI is off by default and opt-in) |
-| 5 Search | Partial: admin user search; file search and filters still to do |
+| 5 Search | Done: admin user search; file search by name plus type, size and date filters and sorting (D-019). Category/folder search arrives with folders |
 | 6 Access and sharing | Partial: private by default with ownership checks (cross-user returns 404); public option and expiring share links still to do |
 | 7 Upload reliability | Done: per-user sessions, limits, retry, abort, cleanup of abandoned chunks, SHA-256 |
 | 8 Feature parity and mobile | Done: drag/drop multi-upload, progress, 500 MB / 5 MB chunks, legacy whitelist, previews, legacy URL redirects, mobile layout |
 | 9 Operations | In progress: Dockerfile, compose and CI done; CD, tunnel and backups (Donk D3–D5) pending; `import-legacy` command done (runbook `docs/migration.md`), and D6 is blocked until the legacy host location is known |
-| Tests | 136 integration and unit tests, green, run in CI; hand-written services and controllers are mostly 80–100% line-covered |
+| Tests | 192 integration and unit tests, green, run in CI; hand-written services and controllers are mostly 80–100% line-covered |
 
 #### Open owner actions (as of 2026-12-17)
 

@@ -9,6 +9,7 @@ Trunk replaces the legacy ASP.NET MVC 5 "File Manager" in [`UploadPlayVideoFile/
 - **Large uploads that survive Cloudflare** — files are sent in 5 MB chunks (2 files and 3 chunks in parallel, automatic retry with backoff), up to 500 MB per file by default.
 - **Private by default** — every file belongs to one account; other users (including by guessing IDs) get 404.
 - **Preview and stream** — in-browser video/image playback with HTTP range requests; PDFs open in a tab; everything else downloads.
+- **Search and filters** — find files by name (every word must match), filter by type, size and upload date, and sort by date, name or size. Filters survive paging and deleting, and the URL can be bookmarked.
 - **Storage quotas** — admins choose *system default*, *unlimited* or a *custom GB* quota per user when creating or editing them; uploads over quota are refused before any data is sent.
 - **Admin console** — create, search, edit, disable, unlock, reset password and delete users (deleting requires typing the user's email and removes their files).
 - **Mobile-friendly** UI and honest public pages: features, guide, about, contact, terms and privacy.
@@ -62,7 +63,7 @@ dotnet test Trunk.sln
 dotnet test Trunk.sln --collect "XPlat Code Coverage"
 ```
 
-136 tests cover first-run setup, sign-in, lockout, rate limiting, disabled users, CSRF on forms and the API, chunked upload round trips and range requests, type/size/quota limits, cross-user isolation, admin quotas, reset/unlock/delete, legacy redirects, the legacy importer (CSV parsing, dry run, idempotent re-runs, path traversal, bad rows), security headers and public-page wording. CI runs them on every pull request.
+192 tests cover first-run setup, sign-in, lockout, rate limiting, disabled users, CSRF on forms and the API, chunked upload round trips and range requests, type/size/quota limits, cross-user isolation, admin quotas, reset/unlock/delete, file search, filters and sorting (including wildcard characters and safe return links), legacy redirects, the legacy importer (CSV parsing, dry run, idempotent re-runs, path traversal, bad rows), security headers and public-page wording. CI runs them on every pull request.
 
 ## Configuration
 

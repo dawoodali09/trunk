@@ -49,6 +49,12 @@ public sealed class FilesIndexViewModel
 {
     public required PagedResult<StoredFile> Files { get; init; }
 
+    public FileQuery Filter { get; init; } = new();
+
+    public IReadOnlyDictionary<FileKind, int> KindCounts { get; init; } = new Dictionary<FileKind, int>();
+
+    public int LibraryCount => KindCounts.Values.Sum();
+
     public long UsedBytes { get; init; }
 
     public long QuotaBytes { get; init; }

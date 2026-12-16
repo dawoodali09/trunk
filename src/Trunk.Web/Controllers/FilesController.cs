@@ -18,13 +18,16 @@ public sealed class FilesController(
     public const int PageSize = 24;
 
     [HttpGet("")]
-    public async Task<IActionResult> Index(int page = 1, CancellationToken ct = default)
+    public async Task<IActionResult> Index([FromQuery] FileQuery filter, int page = 1, CancellationToken ct = default)
     {
         var ownerId = User.RequireUserId();
-        var files = await library.ListAsync(ownerId, page, PageSize, ct);
+        filter = filter.Normalize();
+        var files = await library.ListAsync(ownerId, filter, page, PageSize, ct);
         return View(new FilesIndexViewModel
         {
             Files = files,
+            Filter = filter,
+            KindCounts = await library.CountByKindAsync(ownerId, ct),
             UsedBytes = await library.UsedBytesAsync(ownerId, ct),
             QuotaBytes = await library.QuotaBytesAsync(ownerId, storage.Value.UserQuotaBytes, ct),
             MaxFileSizeBytes = storage.Value.MaxFileSizeBytes,
@@ -40,7 +43,7 @@ public sealed class FilesController(
     public Task<IActionResult> Download(Guid id, CancellationToken ct) => Serve(id, forceDownload: true, ct);
 
     [HttpPost("{id:guid}/delete")]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Delete(Guid id, string? returnUrl, CancellationToken ct)
     {
         if (!await library.DeleteAsync(User.RequireUserId(), id, ct))
         {
@@ -48,6 +51,13 @@ public sealed class FilesController(
         }
 
         TempData["Success"] = "File deleted.";
+        // Only return to the file list itself (with its filters), never to an arbitrary local or external URL.
+        if (returnUrl is not null && Url.IsLocalUrl(returnUrl)
+            && (returnUrl == "/files" || returnUrl.StartsWith("/files?", StringComparison.Ordinal)))
+        {
+            return LocalRedirect(returnUrl);
+        }
+
         return RedirectToAction(nameof(Index));
     }
 
