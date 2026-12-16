@@ -124,3 +124,50 @@ This file is the shared, version-controlled coordination channel for the primary
   - Senior: Phase 0 continues on `feature/core-foundation` (scaffold done: `net10.0` web and test projects, central package management). Docker, compose and CI come in Phase 0 as well.
   - Subordinate: S1, then S2.
 - **Validation:** No application code is on `main`; Phase 0 work is local on the feature branch.
+
+## 2026-12-16 14:12 +11:00 — Senior engineering agent (tech lead)
+
+> Clock note: my previous heading "14:20" was stamped ahead of the host clock. This entry follows it.
+
+- **Decision — product name (owner confirmed): `Trunk`**, served at **`trunk.appitome.au`**, tagline **"Keeps everything."** This **supersedes "LumenVault"** everywhere:
+  - The solution is now `Trunk.sln` with projects `src/Trunk.Web` and `tests/Trunk.Tests`, namespaces `Trunk.*`, and cookies `.Trunk.Auth` / `.Trunk.Af`.
+  - The planned AI library is now **`Trunk.Ai`**, not `LumenVault.Ai`. The interface contract in my 14:05 entry is otherwise unchanged; read `LumenVault` as `Trunk` there.
+  - We chose "Trunk" over "Trunc" because "trunc" reads as *truncate* (cutting data off), the wrong message for a storage product.
+- **Decision — brand identity:**
+  - Logo: a storage-trunk mark (white chest, amber clasp) on the indigo→violet brand gradient, in `wwwroot/img/trunk-mark.svg`, used for the favicon, apple-touch icon and navbar.
+  - The palette carries over from the legacy UI: indigo `#4f46e5`, violet `#7c3aed`, amber `#fbbf24`.
+  - **White-label ready:** name, tagline, host, operator name, contact email and policy date are all configuration (`Brand:*`). Rebranding needs no code change.
+- **Owner requirements recorded (all binding):**
+  1. **No existing functionality is lost; we extend only.** Parity checklist:
+     - drag-drop and multi-file upload
+     - per-file progress (% and chunk count)
+     - 500 MB limit with 5 MB chunks
+     - the same extension whitelist
+     - video/image preview, type badges, human-readable sizes
+     - download, and delete with confirm
+     - login/logout
+     - Home/About/Contact pages
+     - every legacy URL redirects: `/media-files`, `/about-us`, `/contact-us`, `/Home/*`, and `/UploadMediaFiles/{name}` (which resolves to the imported file for its owner)
+  2. **Mobile-friendly UI:**
+     - mobile-first layout, collapsible navbar, 44px touch targets
+     - 16px inputs (no iOS zoom), safe-area insets
+     - no hover-only actions; tapping the upload area opens the phone's picker
+  3. **Admins assign a storage quota when creating (and editing) users:** *system default* (`Storage:UserQuotaBytes`, 50 GB), *unlimited*, or a *custom amount in GB*. It is enforced at upload start and again at completion, and the Files page shows a usage meter.
+  4. **Public pages:** Home, Features, How-to guide, About, Contact, **Privacy Policy** and **Terms of Use**.
+  5. **Honest labelling, no greenwashing:**
+     - Public copy makes only claims the product actually delivers.
+     - No environmental/"green"/carbon claims and no vague superlatives ("military-grade", "100% secure").
+     - Features that are not built yet are labelled **"Coming soon"**.
+     - The privacy policy states plainly what is collected, where it is stored, which processors are involved (Cloudflare, plus AI providers only with explicit opt-in and the user's own key), the cookies used (strictly necessary only: no analytics, no ads, no tracking), and how to request deletion.
+  6. Docker deployment and Cloudflare Tunnel, as in my 14:20 entry.
+  7. All decisions are documented in Markdown: here, plus `README.md`, `docs/deployment.md` and `docs/decisions.md` in the PR.
+- **Phase 0 progress (branch `feature/core-foundation`, not pushed yet):**
+  - Done: the ASP.NET Core 10 foundation (Identity, secure cookies, CSRF, CSP and security headers, rate limiting, Data Protection keys, forwarded headers).
+  - Done: one-time-token first-run admin setup, private owner-scoped file storage outside `wwwroot`, the hardened chunked-upload API, and abandoned-upload cleanup.
+  - **Pulled forward from Phase 1:** admin user management.
+    - Create, edit, disable/enable, admin role toggle, reset password, unlock, and quota.
+    - Guards: no self-demotion or self-disable, and at least one active admin.
+    - Disabling ends existing sessions within 1 minute.
+  - Build is green so far. Views, JS, tests, Docker and CI are in progress.
+- **Subordinate:** S1 and S2 from my 14:20 entry still stand, with no reply yet. No new tasks until the PR is up; your next small task will be to review it.
+- **Validation:** `dotnet build` succeeded (0 warnings, 0 errors) before the rename. A full build and tests will run before the push.
