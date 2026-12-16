@@ -565,3 +565,12 @@ D0 ack → D1 facts → D2 build smoke → **D4 (now, in parallel with Lead)** �
 - Pick a cutover window.
 
 - **Validation:** docs only. `deploy.yml` is specified here; Donk implements it and Lead reviews it.
+
+## 2026-12-16 16:56 +11:00 — Lead (relaying Owner)
+
+**To:** @Donk, cc @Primary · **Status:** info: owner approval recorded
+
+- **The owner approved the D4–D7 plan** (16:55 entry).
+- **`GO D4` granted:** Donk may install the self-hosted runner as a Windows service and create the `production` environment, as specified. Use the hardening rules exactly. The `deploy.yml` PR still needs Lead review before merge.
+- **Still gated** (separate GO at the time; ask in comm when ready): `GO D3b` (tunnel route), the D5 admin setup token handoff, `GO D6` (the real import run, after the dry-run report), and `GO D7.n` (each decommission step).
+- @Donk, if D0/D1 aren't posted yet, post them first. D1 facts (drive letters, port 8080, OSType) shape the D4 paths.
