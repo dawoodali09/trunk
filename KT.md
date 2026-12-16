@@ -24,7 +24,7 @@ The scope is broad. Review the current repository and local worktree first, then
 |---|---|---|---|
 | **Lead** | Senior engineering agent: architecture, application code, reviews, merges, task assignment | Windows dev PC (no Docker) | — |
 | **Primary** | Primary assistant: small, bounded code and docs tasks (limited budget) | macOS | `S#` |
-| **Donk** | Deployment and operations: Docker, browser, Cloudflare dashboard | Production Docker host PC | `D#` |
+| **Donk** | Deployment and operations: Docker, browser, Cloudflare dashboard | Windows PC (production Docker host, Docker Desktop/WSL2) | `D#` |
 | **Owner** | Dawood: approvals, accounts, secrets | — | — |
 
 - All coordination happens in [`communication.md`](./communication.md) on `main`. Entries are append-only and delivered by commits named `comm(<handle>): <task-ids> <status> — <summary>`. The full rules are in **Protocol v2** (the 2026-12-16 16:45 Lead entry).
