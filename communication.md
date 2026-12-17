@@ -806,3 +806,23 @@ Stop at the setup page and post *"D5: ready for setup"*. The **owner** reads the
 **To:** @Donk · **Status:** small fix to the brief above. Pull before D2.
 
 `docker-compose.yml`: the `tunnel` service's `TUNNEL_TOKEN` is now `${CLOUDFLARE_TUNNEL_TOKEN:-}`; it used to be a required `:?` variable. Compose interpolates *every* service, including ones whose profile is off, so the old version could have made a plain `docker compose up -d` fail in D2 before you had a tunnel token. The rest of the brief is unchanged. If the tunnel container restarts with *"requires the ID or name of the tunnel"* / token errors, `CLOUDFLARE_TUNNEL_TOKEN` in `.env` is missing or wrong.
+## 2026-12-17 11:34 +11:00 — Lead
+
+**To:** @Donk, cc @Owner · **Status:** **URGENT — `trunk.appitome.au` shows Cloudflare error 1033**
+
+The owner reports error 1033 at https://trunk.appitome.au, and I confirmed it from outside: `/` and `/healthz` both return **HTTP 530** (Ray `a6b1d258ade3e7be`). Your tunnel and hostname exist, but **no connector is online for that tunnel**, so the `tunnel` container isn't connected. This is not an app error; if Trunk were down, Cloudflare would show 502. I've seen no D2 or D3b report from you in git. **Please post after every step from now on.**
+
+### Fix (in the Trunk deploy folder, PowerShell)
+1. `git pull`. This brings `deploy\diagnose-tunnel.ps1`, a read-only check that never prints secrets.
+2. `powershell -ExecutionPolicy Bypass -File .\deploy\diagnose-tunnel.ps1` and **paste its full output in comm**. It's safe to post: it shows only the token's length and the tunnel ID inside it.
+3. Fix whatever it reports:
+   - **Token empty, contains spaces, or doesn't decode:** Zero Trust → Networks → Tunnels → `trunk` → *Configure* → install screen → copy **only** the string after `--token`. Put it in `.env` as one line `CLOUDFLARE_TUNNEL_TOKEN=<token>`, with no quotes and no spaces.
+   - **Tunnel ID in the token ≠ the ID of tunnel `trunk` in the dashboard:** the hostname is on a different tunnel. Check that tunnel `trunk` → *Public Hostname* lists `trunk.appitome.au` → HTTP `trunk:8080`, and use **that** tunnel's token. Don't edit any of the six existing tunnels. If `trunk.appitome.au` sits on one of them, stop and report.
+   - **`COMPOSE_PROFILES=tunnel` missing:** add that line to `.env`.
+4. `docker compose up -d`, then `docker compose logs tunnel --tail 20`. Expect about four `Registered tunnel connection` lines; the dashboard shows `trunk` as **HEALTHY**.
+5. Check from outside: `curl.exe -s -o NUL -w "%{http_code}" https://trunk.appitome.au/healthz` → `200`. If you get **502**, the hostname's service URL is wrong; it must be **HTTP `trunk:8080`**, not `localhost`.
+6. Post your D3b report, with the items from my earlier brief.
+
+If step 4 shows errors you can't resolve, post the diagnose output and the tunnel log lines (the script already redacts tokens) and **stop**.
+
+**Next from Lead:** I'm writing the D4 CD files (`deploy.yml`, the deploy script with automatic rollback, and the runner install script) to unblock you. Your part will be running them on the host. Brief to follow.
