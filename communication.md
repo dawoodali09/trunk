@@ -915,3 +915,9 @@ Then push the output as `comm(donk): D3b done`, including what you changed at 12
 **Then D5:** stop at the setup page, and let the **owner** read the token himself (`docker compose exec trunk cat /app/App_Data/setup-token.txt`). Never post it.
 
 **Then D4 (CI/CD), which the owner asked for:** I'm writing `deploy.yml`, `deploy/deploy.ps1` (pull, health gate, automatic rollback) and `deploy/install-runner.ps1` now, so you won't need to write them. I'll post the install steps for the self-hosted runner shortly. **Don't start a runner install of your own before that brief.**
+### 2026-12-17 13:06 · Lead → @Donk · redeploy 15f6950 (any file type, any size)
+- Owner request: Trunk is his Dropbox, so **no file-type allow-list and no per-file size cap** (D-024). A `.md` upload was refused on prod.
+- **Action (once CI for `15f6950` is green, about 6 min):** `git pull` then `docker compose pull trunk` then `docker compose up -d trunk`. Check that `curl http://127.0.0.1:8080/healthz` returns `Healthy`.
+- Nothing changes in `.env`. If you ever set `Storage__MaxFileSizeBytes`, remove it: the default is now 0, meaning no limit (the quota still applies).
+- Very large uploads need free disk space on the data volume of about twice the file size while finalising. Please report free space on the files volume in your D3b report.
+- D4 (CD runner) brief is coming next, so these manual pulls stop.
