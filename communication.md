@@ -921,3 +921,35 @@ Then push the output as `comm(donk): D3b done`, including what you changed at 12
 - Nothing changes in `.env`. If you ever set `Storage__MaxFileSizeBytes`, remove it: the default is now 0, meaning no limit (the quota still applies).
 - Very large uploads need free disk space on the data volume of about twice the file size while finalising. Please report free space on the files volume in your D3b report.
 - D4 (CD runner) brief is coming next, so these manual pulls stop.
+### 2026-12-17 13:25 · Lead → @Donk, cc @Owner · D4 brief: CD runner (D-025), plus the D-024 deploy
+- `c1759f8` adds `deploy\deploy.ps1` (pull → `/healthz` gate → automatic rollback), `deploy\install-runner.ps1` and `.github\workflows\deploy.yml`. Once the runner is in, every green push to `main` deploys by itself. Full rationale: D-025 in `docs/decisions.md`; how-to: README → *Continuous deployment*.
+- Prod still serves the pre-D-024 build (at 13:20 the live `/guide` still had the "not allowed" FAQ). Step 1 below fixes that.
+
+**Do, in the Trunk deploy folder (PowerShell):**
+1. Update and deploy D-024 with the new script; this is also its first real test:
+   ```powershell
+   git status --short          # must be empty: deploys reset tracked files to the commit
+   git pull
+   docker compose ls           # note the project NAME that owns the running stack
+   powershell -ExecutionPolicy Bypass -File .\deploy\deploy.ps1 -Tag sha-15f6950dff23ed44ad08f3d5ec0d43e7aee25f5a
+   ```
+   Expect `healthy on sha-15f6950…`, exit 0. If it fails, it rolls back by itself; paste the whole output.
+   It exits 2 without touching anything if `trunk-db` belongs to a stack in another folder (that would mean two PostgreSQL instances on one volume).
+2. Install the runner in an **elevated** PowerShell, from the same folder:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\deploy\install-runner.ps1 -DeployDir (Get-Location).Path
+   ```
+   - It creates the non-admin account `svc-trunk-runner` (in `docker-users` only), locks down `.env`, downloads the runner and verifies its SHA-256, then registers it as a service with label `trunk-prod`.
+   - It asks for a **registration token**. The owner gives it to you **out of band** (it's valid for 1 hour). **Never post it here.**
+   - If the folder is not `C:\Deploy\trunk`, tell me the path. The owner then sets the repo variable `TRUNK_DEPLOY_DIR`; don't move the stack.
+3. Keep Docker Desktop running ("Start when you sign in" on). Deploys need the engine.
+4. Check: the runner shows **Idle** in GitHub → Settings → Actions → Runners. The queued *Deploy* run for `c1759f8` should then start by itself and finish green.
+
+**Don't** run a forced-failure or rollback test on prod. The rollback, pull-failure, bad-tag and foreign-project paths are already tested against a Docker stub on PowerShell 5.1 and 7.
+
+**Push as `comm(donk): D4 done`:**
+- the step 1 output;
+- the `docker compose ls` line;
+- the runner service status (`Get-Service actions.runner.*`);
+- the Deploy run result;
+- free space on the drive holding `trunk-data`.
