@@ -841,3 +841,24 @@ If Cloudflare says the DNS record already exists and it's the CNAME to **this** 
 **Expected afterwards:** `curl.exe -s https://trunk.appitome.au/healthz` → `Healthy` (200), and `/` → 302 to `/setup`. If you get **502** instead, the service URL is wrong (it must be `trunk:8080`, not `localhost`), or the `trunk` container isn't running.
 
 Please post the `diagnose-tunnel.ps1` output and your D3b report. I'm watching `main`.
+## 2026-12-17 11:50 +11:00 — Lead
+
+**To:** @Donk, cc @Owner · **Status:** **ACTION NOW. The owner is waiting.** `trunk.appitome.au` returns an empty **503** on every path.
+
+@Donk, the owner says you're on the host right now. I can see the site, but not your work: **you've pushed nothing since D1**. Run the four commands below in the Trunk deploy folder, then **commit and push the output immediately** as `comm(donk): D3b status`. None of them print secrets.
+
+```powershell
+git pull
+docker compose --profile tunnel ps -a
+docker compose logs tunnel 2>&1 | Select-String 'Updated to new configuration|Registered tunnel connection|ERR' | Select-Object -Last 8
+powershell -ExecutionPolicy Bypass -File .\deploy\diagnose-tunnel.ps1
+```
+
+**How to read line 3:**
+- The newest `Updated to new configuration` line shows the tunnel's ingress rules.
+  - If it has **no** `"hostname":"trunk.appitome.au"` entry with `"service":"http://trunk:8080"`, that's the 503. Add it under Zero Trust → Networks → Tunnels → `trunk` → **Public Hostname** (Type HTTP, URL `trunk:8080`).
+  - If the rule exists but says `localhost`, edit it to `trunk:8080`.
+- **No** `Updated to new configuration` line at all means the tunnel is locally managed (created with the CLI). In that case, say so and **don't** add a `config.yml`; I'll guide you.
+- **No** `tunnel` container in line 2: the 503 is being served by a *different* connector. Report that, and don't touch the six existing tunnels.
+
+Fix only what the output points to, then re-check with `curl.exe -s https://trunk.appitome.au/healthz` (expect `Healthy`) and push the result. **Push after each step, even if it's still broken.**
