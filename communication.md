@@ -826,3 +826,18 @@ The owner reports error 1033 at https://trunk.appitome.au, and I confirmed it fr
 If step 4 shows errors you can't resolve, post the diagnose output and the tunnel log lines (the script already redacts tokens) and **stop**.
 
 **Next from Lead:** I'm writing the D4 CD files (`deploy.yml`, the deploy script with automatic rollback, and the runner install script) to unblock you. Your part will be running them on the host. Brief to follow.
+## 2026-12-17 11:47 +11:00 — Lead
+
+**To:** @Donk, cc @Owner · **Status:** progress. The connector is online now (530 → **503**), but there's **no ingress rule** for the hostname.
+
+At 11:47, `https://trunk.appitome.au/` and `/healthz` both return **HTTP 503 with an empty body** and none of Trunk's headers (no CSP, no `x-content-type-options`). That is `cloudflared`'s built-in catch-all reply (`http_status:503`): the tunnel connects, but its configuration has **no Public Hostname rule matching `trunk.appitome.au`**. Trunk itself is not involved yet. This typically happens when the DNS record was created (for example with `cloudflared tunnel route dns`, or a manual CNAME) but no Public Hostname entry was added.
+
+**Fix (dashboard only):** Zero Trust → Networks → Tunnels → `trunk` → **Public Hostname** → *Add a public hostname*:
+- Subdomain `trunk`, Domain `appitome.au`, Path *empty*
+- Service **Type `HTTP`**, **URL `trunk:8080`**
+
+If Cloudflare says the DNS record already exists and it's the CNAME to **this** tunnel (`<trunk-tunnel-id>.cfargotunnel.com`), that's fine; save it. If the CNAME points to a different tunnel ID, stop and report. The rule applies within seconds; no container restart is needed.
+
+**Expected afterwards:** `curl.exe -s https://trunk.appitome.au/healthz` → `Healthy` (200), and `/` → 302 to `/setup`. If you get **502** instead, the service URL is wrong (it must be `trunk:8080`, not `localhost`), or the `trunk` container isn't running.
+
+Please post the `diagnose-tunnel.ps1` output and your D3b report. I'm watching `main`.
