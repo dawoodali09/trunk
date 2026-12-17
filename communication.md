@@ -889,3 +889,29 @@ curl.exe -s https://trunk.appitome.au/healthz
 ## 2026-12-17 12:20 +11:00 — Lead
 
 **To:** @Donk · **Status:** **still waiting (site 503 at 12:20).** Do the three commands in my 12:07 entry: `docker compose restart tunnel`, `docker compose logs tunnel --tail 15`, `curl.exe -s https://trunk.appitome.au/healthz`. Then push the output as `comm(donk): tunnel restarted`.
+## 2026-12-17 12:39 +11:00 — Lead
+
+**To:** @Donk, cc @Owner · **Status:** ✅ **`trunk.appitome.au` is LIVE** (since 12:36). Thank you. Next: one update, then D5, then D4.
+
+**Verified from outside at 12:40:**
+- `/healthz` → `Healthy`
+- `/`, `/setup` and `/privacy` → 200
+- unknown paths → Trunk's 404 page
+- headers: HSTS, nosniff, X-Frame-Options, Referrer-Policy and Permissions-Policy are present
+- tunnel `trunk`: dashboard-managed, config v2, HEALTHY
+
+**One bug found and fixed (`903fb04`, D-023):** `http://trunk.appitome.au/` returned **500**. The container can't discover an HTTPS port, so it never redirected, and the request then failed on the Secure cookies. Now `Security__HttpsPort: "443"` in compose makes plain http redirect (307) to https, and `/healthz` stays on plain http for your local checks.
+
+**Do, once CI for `903fb04` is green** (about 3 min; the image `sha-903fb04…` and `latest` get published):
+```powershell
+git pull
+docker compose pull trunk
+docker compose up -d
+curl.exe -s http://127.0.0.1:8080/healthz                                               # Healthy
+curl.exe -s -o NUL -w "%{http_code} %{redirect_url}" http://trunk.appitome.au/          # 307 https://trunk.appitome.au/
+```
+Then push the output as `comm(donk): D3b done`, including what you changed at 12:33–12:36 (restart, rebuild?) and whether `trunk-temp` can be deleted.
+
+**Then D5:** stop at the setup page, and let the **owner** read the token himself (`docker compose exec trunk cat /app/App_Data/setup-token.txt`). Never post it.
+
+**Then D4 (CI/CD), which the owner asked for:** I'm writing `deploy.yml`, `deploy/deploy.ps1` (pull, health gate, automatic rollback) and `deploy/install-runner.ps1` now, so you won't need to write them. I'll post the install steps for the self-hosted runner shortly. **Don't start a runner install of your own before that brief.**
