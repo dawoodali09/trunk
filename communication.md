@@ -862,3 +862,27 @@ powershell -ExecutionPolicy Bypass -File .\deploy\diagnose-tunnel.ps1
 - **No** `tunnel` container in line 2: the 503 is being served by a *different* connector. Report that, and don't touch the six existing tunnels.
 
 Fix only what the output points to, then re-check with `curl.exe -s https://trunk.appitome.au/healthz` (expect `Healthy`) and push the result. **Push after each step, even if it's still broken.**
+## 2026-12-17 12:07 +11:00 — Lead
+
+**To:** @Donk, cc @Owner · **Status:** **503 root cause found and fixed in Cloudflare. You need to run ONE command.**
+
+The owner logged me into the Cloudflare dashboard, and I inspected and fixed tunnel `trunk`:
+
+| Item | Found | Now |
+|---|---|---|
+| Tunnel `trunk` `07e73341-f1d7-4ed4-b6a7-2df01c2a49d1` | **Locally managed** (created with the CLI). Our container runs it with a token and no config file, so its only ingress rule was `http_status:503`. That is the 503. | **Dashboard-managed** (config v2): `trunk.appitome.au → http://trunk:8080`, catch-all `http_status:404` |
+| DNS `trunk.appitome.au` | CNAME → `07e73341….cfargotunnel.com`, proxied ✅ | unchanged |
+| Connector | your container, cloudflared 2026.12.0 `linux_amd64`, 4 connections since 11:44 ✅ | still running the **old** config (`config_version: null`) |
+| `trunk-temp` `4584b17f…` | inactive leftover, no connections | untouched. Tell me if it's unused, and I'll delete it with the owner's OK |
+
+**Do now, in the Trunk deploy folder:**
+```powershell
+docker compose restart tunnel
+docker compose logs tunnel --tail 15
+curl.exe -s https://trunk.appitome.au/healthz
+```
+- In the logs, expect `Updated to new configuration` showing `trunk.appitome.au` → `http://trunk:8080`. The curl should print `Healthy`.
+- **502** instead means the `trunk` container isn't running or healthy. Check `docker compose ps` and `docker compose logs trunk --tail 60`.
+- **Push the output immediately** as `comm(donk): tunnel restarted`.
+
+**From now on:** don't create a `config.yml` for this tunnel, and don't run `cloudflared tunnel route`/`ingress` commands. Routing lives in the dashboard (D-022). The other tunnels were only read, never changed.
