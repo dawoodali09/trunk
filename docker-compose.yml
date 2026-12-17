@@ -18,6 +18,8 @@ services:
       ReverseProxy__KnownNetworks__0: 172.16.0.0/12
       ReverseProxy__KnownNetworks__1: 127.0.0.1/32
       Brand__PublicHost: trunk.appitome.au
+      # Public HTTPS port at Cloudflare: plain-http visitors are redirected instead of failing (D-023).
+      Security__HttpsPort: "443"
 
   db:
     image: postgres:18-alpine

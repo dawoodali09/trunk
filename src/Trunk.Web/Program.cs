@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.HttpsPolicy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -87,6 +88,11 @@ services.AddAntiforgery(o =>
 services.AddOptions<AntiforgeryOptions>()
     .Configure<IConfiguration>((o, config) => o.Cookie.SecurePolicy = CookiePolicy(config));
 
+// Behind Cloudflare the container only listens on http, so the HTTPS port cannot be discovered and
+// redirection would silently do nothing (plain-http requests then fail on Secure cookies). Production sets 443.
+services.AddOptions<HttpsRedirectionOptions>()
+    .Configure<IConfiguration>((o, config) => o.HttpsPort ??= config.GetValue<int?>("Security:HttpsPort"));
+
 services.AddDataProtection().SetApplicationName("Trunk");
 services.AddOptions<KeyManagementOptions>()
     .Configure<IHostEnvironment, IConfiguration, ILoggerFactory>((o, env, config, loggers) =>
@@ -147,7 +153,8 @@ if (!app.Environment.IsDevelopment())
 
 app.UseWhen(ctx => !IsApi(ctx), pages => pages.UseStatusCodePagesWithReExecute("/home/status/{0}"));
 app.UseSecurityHeaders();
-app.UseHttpsRedirection();
+// Health checks stay reachable over plain http on loopback (deploy health gate, docker checks).
+app.UseWhen(ctx => !ctx.Request.Path.StartsWithSegments("/healthz"), web => web.UseHttpsRedirection());
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();

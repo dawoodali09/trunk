@@ -225,3 +225,19 @@ Format: **Context** → **Decision** → **Consequences**. Owner = Dawood; Lead 
   - Starting, stopping or rolling back Trunk never touches the other tunnels.
   - Cutover of `fu.dawoodali.co.nz` is a second public hostname on the same `trunk` tunnel (D-013, `GO D7.n`).
   - The Cloudflare zone must not apply Rocket Loader or "Cache Everything" to the Trunk hostnames. Rocket Loader breaks the CSP, and caching would serve one user's pages to another.
+## D-023 — HTTPS redirect behind the tunnel; routing managed in the dashboard
+
+*2026-12-17 · accepted*
+
+- **Context:**
+  - Going live showed two gaps.
+  - The `trunk` tunnel had been created with the CLI (locally managed). Run from a token with no config file, its only ingress rule was `http_status:503`, so the site returned an empty 503.
+  - Plain `http://` visits returned 500. The container listens on http only, so `UseHttpsRedirection` can't discover an HTTPS port and does nothing. The request then fails on the Secure-only cookies.
+- **Decision:**
+  - The `trunk` tunnel's routing is **managed in the Cloudflare dashboard** (remote config): `trunk.appitome.au` → `http://trunk:8080`, catch-all `http_status:404`. No `config.yml` on the host. A routing change applies without touching the PC, and the container only needs `CLOUDFLARE_TUNNEL_TOKEN`.
+  - New setting `Security:HttpsPort`, set to `443` in `docker-compose.yml`. Plain-http requests get a 307 redirect to https, and HSTS makes it permanent for returning browsers.
+  - `/healthz` is exempt from the redirect, so loopback health checks (Docker, the CD health gate, `diagnose-tunnel.ps1`) keep working over http.
+  - Unset (development and tests), there's no redirect, as before.
+- **Consequences:**
+  - The first http visit to `trunk.appitome.au` works, with no need for the zone-wide "Always Use HTTPS" switch, which would also affect other `appitome.au` sites.
+  - Local page checks without `X-Forwarded-Proto: https` now get a 307 instead of a 500.

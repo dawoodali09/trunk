@@ -81,6 +81,7 @@ Settings live in `appsettings.json` and can be overridden with environment varia
 | `Storage:MaxConcurrentSessionsPerUser` | 6 | Parallel upload sessions per user |
 | `Setup:TokenPath` | `App_Data/setup-token.txt` | One-time setup token location |
 | `Security:RequireSecureCookies` | `true` | Secure-only cookies |
+| `Security:HttpsPort` | — (compose: `443`) | Redirect plain-http requests to https on this port; `/healthz` is exempt (D-023) |
 | `Security:AuthRequestsPerMinute` | 10 | Sign-in/setup attempts per IP per minute |
 | `ReverseProxy:ForwardedForHeader`, `ReverseProxy:KnownNetworks` | — | Trusted proxy (e.g. `CF-Connecting-IP`) |
 | `Brand:*` | Trunk / Appitome | Name, tagline, host, contact details shown on public pages |
@@ -93,7 +94,7 @@ docker compose up -d        # app on 127.0.0.1:8080, PostgreSQL 18 in a sibling 
 docker compose exec trunk cat /app/App_Data/setup-token.txt
 ```
 
-The app only listens on loopback (`TRUNK_PORT`, default 8080). Publish it with the dedicated tunnel container: create a tunnel named `trunk` in Cloudflare Zero Trust, put its token in `.env` as `CLOUDFLARE_TUNNEL_TOKEN`, add the public hostname `trunk.appitome.au → http://trunk:8080`, then run `docker compose --profile tunnel up -d` (D-022). If the site shows Cloudflare **error 1033** (HTTP 530), no connector is online for the tunnel. Run the read-only check `powershell -ExecutionPolicy Bypass -File .\deploy\diagnose-tunnel.ps1` from the deploy folder: it reports a missing or wrong token, a missing `COMPOSE_PROFILES=tunnel`, or a stopped container, without printing secrets. Data lives in the `trunk-data` (files, keys, setup token) and `trunk-db` (PostgreSQL) volumes — back up both. Database backup: `docker compose exec -T db pg_dump -U trunk -Fc -f /tmp/trunk.dump trunk` then `docker compose cp db:/tmp/trunk.dump <backup folder>`. Production deployment, CD from GHCR, backups and the legacy data migration are run by the operations agent per `communication.md`.
+The app only listens on loopback (`TRUNK_PORT`, default 8080). Publish it with the dedicated tunnel container: create a tunnel named `trunk` in Cloudflare Zero Trust, put its token in `.env` as `CLOUDFLARE_TUNNEL_TOKEN`, add the public hostname `trunk.appitome.au → http://trunk:8080` in the tunnel's dashboard settings (routing is managed in Cloudflare, not in a local `config.yml`, D-023), then run `docker compose --profile tunnel up -d` (D-022). If the site shows Cloudflare **error 1033** (HTTP 530), no connector is online for the tunnel. Run the read-only check `powershell -ExecutionPolicy Bypass -File .\deploy\diagnose-tunnel.ps1` from the deploy folder: it reports a missing or wrong token, a missing `COMPOSE_PROFILES=tunnel`, or a stopped container, without printing secrets. Data lives in the `trunk-data` (files, keys, setup token) and `trunk-db` (PostgreSQL) volumes — back up both. Database backup: `docker compose exec -T db pg_dump -U trunk -Fc -f /tmp/trunk.dump trunk` then `docker compose cp db:/tmp/trunk.dump <backup folder>`. Production deployment, CD from GHCR, backups and the legacy data migration are run by the operations agent per `communication.md`.
 
 ## Legacy app
 
