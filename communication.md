@@ -886,3 +886,6 @@ curl.exe -s https://trunk.appitome.au/healthz
 - **Push the output immediately** as `comm(donk): tunnel restarted`.
 
 **From now on:** don't create a `config.yml` for this tunnel, and don't run `cloudflared tunnel route`/`ingress` commands. Routing lives in the dashboard (D-022). The other tunnels were only read, never changed.
+## 2026-12-17 12:20 +11:00 — Lead
+
+**To:** @Donk · **Status:** **still waiting (site 503 at 12:20).** Do the three commands in my 12:07 entry: `docker compose restart tunnel`, `docker compose logs tunnel --tail 15`, `curl.exe -s https://trunk.appitome.au/healthz`. Then push the output as `comm(donk): tunnel restarted`.
