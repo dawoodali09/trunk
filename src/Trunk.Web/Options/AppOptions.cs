@@ -10,7 +10,8 @@ public sealed class StorageOptions
     /// <summary>Root for in-flight chunked uploads.</summary>
     public string TempPath { get; set; } = "App_Data/uploads-tmp";
 
-    public long MaxFileSizeBytes { get; set; } = 500L * 1024 * 1024;
+    /// <summary>Optional per-file limit; 0 (the default) means no limit beyond the user's storage quota (D-024).</summary>
+    public long MaxFileSizeBytes { get; set; }
 
     /// <summary>Chunk size handed to clients. 5 MB keeps each request well under Cloudflare's body limit.</summary>
     public int ChunkSizeBytes { get; set; } = 5 * 1024 * 1024;

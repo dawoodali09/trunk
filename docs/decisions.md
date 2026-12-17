@@ -39,7 +39,7 @@ Format: **Context** → **Decision** → **Consequences**. Owner = Dawood; Lead 
 - **Consequences:** Upload size is independent of proxy limits. Any reverse proxy must allow bodies of at least 16 MB on `/api/uploads/*/chunks/*`.
 
 ## D-005 Server-side allow-list of file types; inline display only when safe
-*2026-12-16 · accepted*
+*2026-12-16 · accepted · allow-list superseded by D-024 (any type is accepted; the inline-display rules still apply)*
 
 - **Context:** The legacy app accepted the browser's MIME type. Serving uploaded HTML, SVG or text inline enables XSS.
 - **Decision:** `FileTypePolicy` maps an extension allow-list (the legacy set) to server-chosen content types.

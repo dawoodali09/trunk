@@ -13,7 +13,7 @@ Trunk replaces the legacy ASP.NET MVC 5 "File Manager" in [`UploadPlayVideoFile/
 - **Storage quotas** — admins choose *system default*, *unlimited* or a *custom GB* quota per user when creating or editing them; uploads over quota are refused before any data is sent.
 - **Admin console** — create, search, edit, disable, unlock, reset password and delete users (deleting requires typing the user's email and removes their files).
 - **Mobile-friendly** UI and honest public pages: features, guide, about, contact, terms and privacy.
-- **Same file types as before** — video (MP4, WebM, MOV, AVI, WMV, MKV, FLV), images (JPG, PNG, GIF, BMP, WebP), documents (PDF, Office, TXT, CSV) and archives (ZIP, RAR, 7Z, TAR, GZ). MIME types are decided by the server, never the browser.
+- **Any file type, any size** (D-024). Video (MP4, WebM, MOV, AVI, WMV, MKV, FLV), images (JPG, PNG, GIF, BMP, WebP), documents (PDF, Office, OpenDocument, TXT, CSV, MD, RTF) and archives (ZIP, RAR, 7Z, TAR, GZ) get badges and, where safe, previews. Everything else is stored as-is and always downloaded, never rendered. MIME types are decided by the server, never the browser. Your storage quota is the only size limit.
 
 ### Security
 
@@ -75,7 +75,7 @@ Settings live in `appsettings.json` and can be overridden with environment varia
 | `ConnectionStrings:Default` | `Host=localhost;Database=trunk;Username=trunk` | Database connection |
 | `Database:Provider` | `Postgres` | `Postgres` (migrations) or `Sqlite` (created on start; development and tests only) |
 | `Storage:RootPath` / `TempPath` | `App_Data/files`, `App_Data/uploads-tmp` | Stored files and in-progress chunks |
-| `Storage:MaxFileSizeBytes` | 524288000 (500 MB) | Per-file limit |
+| `Storage:MaxFileSizeBytes` | 0 (no limit) | Optional per-file limit; the user's storage quota always applies |
 | `Storage:ChunkSizeBytes` | 5242880 (5 MB) | Chunk size (≤ 16 MB; keep under Cloudflare's 100 MB body limit) |
 | `Storage:UserQuotaBytes` | 53687091200 (50 GB) | System default quota; `0` = unlimited |
 | `Storage:MaxConcurrentSessionsPerUser` | 6 | Parallel upload sessions per user |

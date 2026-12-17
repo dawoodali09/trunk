@@ -60,8 +60,6 @@ public sealed class FilesIndexViewModel
     public long QuotaBytes { get; init; }
 
     public long MaxFileSizeBytes { get; init; }
-
-    public required IReadOnlyList<string> AllowedExtensions { get; init; }
 }
 
 public sealed record StartUploadRequest(

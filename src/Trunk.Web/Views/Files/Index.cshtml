@@ -4,7 +4,6 @@
     var files = Model.Files;
     var unlimited = Model.QuotaBytes == 0;
     var percent = unlimited ? 0 : Math.Min(100, Model.UsedBytes * 100.0 / Model.QuotaBytes);
-    var accept = string.Join(",", Model.AllowedExtensions);
     var filter = Model.Filter;
     var returnUrl = Url.Action("Index", "Files", filter.ToRouteValues(files.Page)) ?? "/files";
     var kinds = new (FileKind Kind, string Label)[] { (FileKind.Video, "Videos"), (FileKind.Image, "Images"), (FileKind.Document, "Documents"), (FileKind.Archive, "Archives"), (FileKind.Other, "Other") };
@@ -35,7 +34,7 @@
 
 <div class="upload-section">
     <div id="dropZone" class="drop-zone" role="button" tabindex="0" aria-describedby="dropHelp"
-         data-max-bytes="@Model.MaxFileSizeBytes" data-extensions="@accept">
+         data-max-bytes="@Model.MaxFileSizeBytes">
         <div class="drop-zone-content">
             <div class="upload-icon" aria-hidden="true">
                 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -46,8 +45,8 @@
             </div>
             <h3><span class="drag-hint">Drag &amp; drop files here</span><span class="tap-hint">Tap to choose files</span></h3>
             <p class="drag-hint">or click to browse</p>
-            <p id="dropHelp" class="file-types">Videos, PDFs, documents, images and archives · up to @QuotaPolicy.Format(Model.MaxFileSizeBytes) each</p>
-            <input type="file" id="fileInput" class="file-input" multiple accept="@accept" aria-label="Choose files to upload" />
+            <p id="dropHelp" class="file-types">Any type of file@(Model.MaxFileSizeBytes > 0 ? $" · up to {QuotaPolicy.Format(Model.MaxFileSizeBytes)} each" : ", any size")</p>
+            <input type="file" id="fileInput" class="file-input" multiple aria-label="Choose files to upload" />
         </div>
     </div>
 

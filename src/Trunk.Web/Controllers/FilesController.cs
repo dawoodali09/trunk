@@ -31,7 +31,6 @@ public sealed class FilesController(
             UsedBytes = await library.UsedBytesAsync(ownerId, ct),
             QuotaBytes = await library.QuotaBytesAsync(ownerId, storage.Value.UserQuotaBytes, ct),
             MaxFileSizeBytes = storage.Value.MaxFileSizeBytes,
-            AllowedExtensions = FileTypePolicy.AllowedExtensions.ToList(),
         });
     }
 

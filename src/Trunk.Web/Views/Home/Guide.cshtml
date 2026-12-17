@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "How it works";
     var brand = BrandOptions.Value;
-    var maxSize = QuotaPolicy.Format(Storage.Value.MaxFileSizeBytes);
+    var maxSize = Storage.Value.MaxFileSizeBytes > 0 ? QuotaPolicy.Format(Storage.Value.MaxFileSizeBytes) : null;
 }
 
 <div class="page-header">
@@ -34,10 +34,10 @@
     <ol class="steps">
         <li>Open <strong>My files</strong>.</li>
         <li><strong>On a computer:</strong> drag files onto the upload area, or click it to browse. <strong>On a phone or tablet:</strong> tap the upload area to choose photos, videos or documents.</li>
-        <li>Each file shows a progress bar. You can upload several files at once, up to @maxSize each.</li>
+        <li>Each file shows a progress bar. You can upload several files at once, @(maxSize is null ? "of any size" : $"up to {maxSize} each"). Very large files spend a little while on <em>Finalising</em> after the upload reaches 100%.</li>
         <li>Keep the page open until every file shows <em>Complete</em>. Your list then refreshes automatically.</li>
     </ol>
-    <p class="text-muted">Only the supported file types below are accepted; anything else is rejected before upload starts.</p>
+    <p class="text-muted">Any type of file can be uploaded. The types below get a badge and, where safe, a preview; everything else is stored as-is and downloaded when you open it.</p>
     <partial name="_SupportedTypes" />
 </section>
 
@@ -81,8 +81,6 @@
         <dd>Short network drops are retried automatically. If it still fails, upload the file again; unfinished uploads are cleaned up automatically after 24 hours.</dd>
         <dt>"This upload would exceed your storage quota."</dt>
         <dd>Delete files you no longer need, or ask your administrator to raise your quota.</dd>
-        <dt>"File type not allowed."</dt>
-        <dd>Only the types listed above are accepted. Zip the file first if you need to store something else.</dd>
         <dt>I'm locked out.</dt>
         <dd>Wait 15 minutes, or ask your administrator to unlock the account or reset your password.</dd>
     </dl>

@@ -70,7 +70,7 @@ The command prints a summary and, with `--report`, writes one CSV line per manif
 
 | Outcome | Meaning |
 |---|---|
-| `WouldImport` / `Imported` | OK. A `detail` value is a warning: a type that is not on the allow-list (imported as download-only), or a size mismatch. |
+| `WouldImport` / `Imported` | OK. A `detail` value is a warning: a type without a badge or preview (imported as download-only), or a size mismatch. |
 | `AlreadyImported` | This `mediaid` is already in Trunk (re-run); skipped |
 | `Missing` | The row points to a file that is not in the folder |
 | `Invalid` | No or duplicate `mediaid`, a path outside `~/UploadMediaFiles/`, a path with sub-folders or `..`, or a name too long to store |

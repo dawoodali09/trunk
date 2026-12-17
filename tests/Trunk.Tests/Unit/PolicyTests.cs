@@ -57,8 +57,9 @@ public sealed class FileTypePolicyTests
     [InlineData(".pdf", FileKind.Document, "application/pdf", true)]
     [InlineData(".docx", FileKind.Document, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", false)]
     [InlineData(".txt", FileKind.Document, "text/plain; charset=utf-8", false)]
+    [InlineData(".md", FileKind.Document, "text/markdown; charset=utf-8", false)]
     [InlineData(".zip", FileKind.Archive, "application/zip", false)]
-    public void Allowed_types_map_to_server_side_content_types(string ext, FileKind kind, string contentType, bool inline)
+    public void Known_types_map_to_server_side_content_types(string ext, FileKind kind, string contentType, bool inline)
     {
         Assert.True(FileTypePolicy.TryGet(ext, out var info));
         Assert.Equal(kind, info.Kind);
@@ -76,16 +77,17 @@ public sealed class FileTypePolicyTests
     [InlineData(".ps1")]
     [InlineData("")]
     [InlineData(null)]
-    public void Dangerous_or_unknown_types_are_refused(string? ext)
+    public void Unknown_and_active_content_types_are_download_only(string? ext)
     {
         Assert.False(FileTypePolicy.TryGet(ext, out var info));
+        Assert.Equal(FileKind.Other, info.Kind);
         Assert.Equal("application/octet-stream", info.ContentType);
         Assert.False(info.InlineSafe);
     }
 
     [Fact]
     public void Text_like_types_are_never_rendered_inline() =>
-        Assert.All(new[] { ".txt", ".csv" }, ext =>
+        Assert.All(new[] { ".txt", ".csv", ".md" }, ext =>
         {
             FileTypePolicy.TryGet(ext, out var info);
             Assert.False(info.InlineSafe);

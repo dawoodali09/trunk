@@ -12,8 +12,9 @@
     const FILE_PARALLELISM = 2;
     const CHUNK_PARALLELISM = 3;
     const MAX_RETRIES = 3;
+    const FINALISE_POLL_MS = 3000;
+    const FINALISE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
     const maxBytes = Number(dropZone.dataset.maxBytes) || 0;
-    const allowed = new Set((dropZone.dataset.extensions || '').split(',').filter(Boolean));
     const { formatSize, csrfToken } = window.trunk;
 
     const pending = [];
@@ -61,9 +62,6 @@
     }
 
     function validate(file) {
-        const dot = file.name.lastIndexOf('.');
-        const ext = dot >= 0 ? file.name.substring(dot).toLowerCase() : '';
-        if (allowed.size > 0 && !allowed.has(ext)) return 'This file type is not supported.';
         if (file.size === 0) return 'The file is empty.';
         if (maxBytes > 0 && file.size > maxBytes) return 'Too large (max ' + formatSize(maxBytes) + ').';
         return null;
@@ -106,14 +104,60 @@
                 }
             };
             await Promise.all(Array.from({ length: Math.min(CHUNK_PARALLELISM, totalChunks) }, worker));
-
-            status(ui, 'Finalising…');
-            await withRetry(() => api('POST', '/api/uploads/' + uploadId + '/complete', null, null));
         } catch (err) {
             next = totalChunks; // stop remaining workers
             api('DELETE', '/api/uploads/' + uploadId, null, null).catch(() => { });
             throw err;
         }
+
+        // Never abort here: the server may still be assembling the file after a timeout.
+        status(ui, 'Finalising…');
+        try {
+            await finalise(uploadId, ui);
+        } catch (err) {
+            // The server refuses to abort an upload that is still being assembled, so this only frees a dead session.
+            api('DELETE', '/api/uploads/' + uploadId, null, null).catch(() => { });
+            throw err;
+        }
+    }
+
+    // Big files can take longer to assemble than the CDN allows for one request (524). The server keeps going,
+    // so on a timeout or network error we poll the upload's status instead of failing.
+    async function finalise(uploadId, ui) {
+        let result = null;
+        try {
+            result = await api('POST', '/api/uploads/' + uploadId + '/complete', null, null);
+        } catch (err) {
+            if (!err.retryable) throw err;
+        }
+        if (result && result.state === 'complete') return;
+
+        const started = Date.now();
+        let completeAttempts = 1;
+        while (Date.now() - started < FINALISE_TIMEOUT_MS) {
+            await new Promise((r) => setTimeout(r, FINALISE_POLL_MS));
+            let state;
+            try {
+                state = (await api('GET', '/api/uploads/' + uploadId, null, null)).state;
+            } catch (err) {
+                if (!err.retryable) throw err;
+                continue;
+            }
+            if (state === 'complete') return;
+            if (state === 'finalising') {
+                status(ui, 'Finalising… (large file, ' + Math.round((Date.now() - started) / 1000) + 's)');
+                continue;
+            }
+            // 'uploading': assembly stopped without finishing (e.g. server restart), so ask again.
+            if (completeAttempts++ >= MAX_RETRIES) throw new Error('The server could not finish this upload. Try again.');
+            try {
+                result = await api('POST', '/api/uploads/' + uploadId + '/complete', null, null);
+                if (result && result.state === 'complete') return;
+            } catch (err) {
+                if (!err.retryable) throw err;
+            }
+        }
+        throw new Error('Finalising is taking unusually long. Refresh the page later to check your files.');
     }
 
     async function withRetry(action) {

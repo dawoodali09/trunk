@@ -1,9 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Trunk.Tests.Infrastructure;
+using Trunk.Web.Data;
+using Trunk.Web.Services;
 
 namespace Trunk.Tests.Integration;
 
@@ -58,11 +61,9 @@ public sealed class UploadTests(SeededTrunkFactory factory) : IClassFixture<Seed
     }
 
     [Theory]
-    [InlineData("evil.exe", 10, 415)]
-    [InlineData("script.html", 10, 415)]
-    [InlineData("no-extension", 10, 415)]
     [InlineData("huge.mp4", 10L * 1024 * 1024 + 1, 413)]
-    public async Task Start_rejects_disallowed_files(string fileName, long sizeBytes, int expected)
+    [InlineData("empty.txt", 0, 400)]
+    public async Task Start_rejects_files_outside_the_configured_limits(string fileName, long sizeBytes, int expected)
     {
         using var browser = await SignedInAsync($"reject-{expected}-{Guid.NewGuid():N}@example.test");
 
@@ -70,6 +71,127 @@ public sealed class UploadTests(SeededTrunkFactory factory) : IClassFixture<Seed
 
         Assert.Equal(expected, (int)response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Theory]
+    [InlineData("notes.md", "text/markdown")]
+    [InlineData("tool.exe", "application/octet-stream")]
+    [InlineData("page.html", "application/octet-stream")]
+    [InlineData("drawing.svg", "application/octet-stream")]
+    [InlineData("no-extension", "application/octet-stream")]
+    public async Task Any_file_type_can_be_uploaded_and_non_media_types_are_download_only(string fileName, string mediaType)
+    {
+        using var browser = await SignedInAsync($"anytype-{Guid.NewGuid():N}@example.test");
+        var content = RandomBytes(1000);
+
+        var id = await browser.UploadAsync(fileName, content);
+
+        Assert.Contains(fileName, await browser.GetPageAsync("/files"), StringComparison.Ordinal);
+        using var response = await browser.Http.GetAsync($"/files/{id}/content");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("attachment", response.Content.Headers.ContentDisposition?.DispositionType);
+        Assert.Equal(mediaType, response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("nosniff", response.Headers.GetValues("X-Content-Type-Options"));
+        Assert.Equal(content, await response.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
+    public async Task With_no_per_file_limit_only_the_storage_quota_bounds_an_upload()
+    {
+        using var noLimit = new TrunkFactory(new() { ["Storage:MaxFileSizeBytes"] = "0", ["Storage:UserQuotaBytes"] = (50L * 1024 * 1024 * 1024).ToString() });
+        await noLimit.CreateUserAsync(TrunkFactory.AdminEmail, admin: true);
+        await noLimit.CreateUserAsync("unlimited-big@example.test", quotaBytes: 0);
+        await noLimit.CreateUserAsync("default-big@example.test");
+        var twoHundredGigabytes = 200L * 1024 * 1024 * 1024;
+
+        using var unlimited = noLimit.CreateBrowser();
+        await unlimited.SignInAsync("unlimited-big@example.test");
+        using (var started = await unlimited.ApiAsync(HttpMethod.Post, "/api/uploads", JsonContent.Create(new { fileName = "disk image.iso", sizeBytes = twoHundredGigabytes })))
+        {
+            Assert.Equal(HttpStatusCode.Created, started.StatusCode);
+        }
+
+        using var limited = noLimit.CreateBrowser();
+        await limited.SignInAsync("default-big@example.test");
+        using var refused = await limited.ApiAsync(HttpMethod.Post, "/api/uploads", JsonContent.Create(new { fileName = "disk image.iso", sizeBytes = twoHundredGigabytes }));
+        Assert.Equal(HttpStatusCode.InsufficientStorage, refused.StatusCode);
+    }
+
+    [Fact]
+    public async Task Completing_twice_returns_the_same_file_and_status_tracks_the_upload()
+    {
+        using var browser = await SignedInAsync("idempotent@example.test");
+        var content = RandomBytes(1000);
+        var uploadId = await StartWithOneChunkAsync(browser, "idempotent.bin", content);
+
+        Assert.Equal("uploading", await StateAsync(browser, uploadId));
+
+        foreach (var _ in Enumerable.Range(0, 2))
+        {
+            using var complete = await browser.ApiAsync(HttpMethod.Post, $"/api/uploads/{uploadId}/complete");
+            Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
+            var body = await complete.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("complete", body.GetProperty("state").GetString());
+            Assert.Equal(uploadId, body.GetProperty("id").GetGuid());
+        }
+
+        Assert.Equal("complete", await StateAsync(browser, uploadId));
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.Equal(1, await db.Files.CountAsync(f => f.DisplayName == "idempotent.bin"));
+        }
+
+        using var unknown = await browser.ApiAsync(HttpMethod.Get, $"/api/uploads/{Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
+
+    [Fact]
+    public async Task While_an_upload_is_finalising_retries_get_202_and_abort_is_refused()
+    {
+        using var browser = await SignedInAsync("finalising@example.test");
+        var uploadId = await StartWithOneChunkAsync(browser, "slow.bin", RandomBytes(1000));
+        var tracker = factory.Services.GetRequiredService<UploadCompletionTracker>();
+
+        Assert.True(tracker.TryBegin(uploadId));
+        try
+        {
+            using (var retry = await browser.ApiAsync(HttpMethod.Post, $"/api/uploads/{uploadId}/complete"))
+            {
+                Assert.Equal(HttpStatusCode.Accepted, retry.StatusCode);
+            }
+
+            Assert.Equal("finalising", await StateAsync(browser, uploadId));
+
+            using (var abort = await browser.ApiAsync(HttpMethod.Delete, $"/api/uploads/{uploadId}"))
+            {
+                Assert.Equal(HttpStatusCode.NotFound, abort.StatusCode);
+            }
+        }
+        finally
+        {
+            tracker.End(uploadId);
+        }
+
+        using var complete = await browser.ApiAsync(HttpMethod.Post, $"/api/uploads/{uploadId}/complete");
+        Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
+    }
+
+    private static async Task<Guid> StartWithOneChunkAsync(TestBrowser browser, string fileName, byte[] content)
+    {
+        using var start = await browser.ApiAsync(HttpMethod.Post, "/api/uploads", JsonContent.Create(new { fileName, sizeBytes = content.LongLength }));
+        Assert.Equal(HttpStatusCode.Created, start.StatusCode);
+        var uploadId = (await start.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("uploadId").GetGuid();
+        using var chunk = await browser.ApiAsync(HttpMethod.Put, $"/api/uploads/{uploadId}/chunks/0", new ByteArrayContent(content));
+        Assert.True(chunk.IsSuccessStatusCode);
+        return uploadId;
+    }
+
+    private static async Task<string?> StateAsync(TestBrowser browser, Guid uploadId)
+    {
+        using var response = await browser.ApiAsync(HttpMethod.Get, $"/api/uploads/{uploadId}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("state").GetString();
     }
 
     [Fact]

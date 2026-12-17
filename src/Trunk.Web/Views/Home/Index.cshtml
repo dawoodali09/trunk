@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Home";
     var brand = BrandOptions.Value;
-    var maxSize = QuotaPolicy.Format(Storage.Value.MaxFileSizeBytes);
+    var maxSize = Storage.Value.MaxFileSizeBytes > 0 ? QuotaPolicy.Format(Storage.Value.MaxFileSizeBytes) : null;
     var signedIn = User.Identity?.IsAuthenticated == true;
 }
 
@@ -10,7 +10,7 @@
     <div class="hero-content">
         <img class="hero-mark" src="~/img/trunk-mark.svg" alt="" width="72" height="72" />
         <h1>@brand.Name</h1>
-        <p class="lead">@brand.Tagline Upload, preview and organise your files, up to @maxSize each, from any device. Private to you by default.</p>
+        <p class="lead">@brand.Tagline Upload, preview and organise files of any type@(maxSize is null ? " and any size" : $", up to {maxSize} each,") from any device. Private to you by default.</p>
         <div class="hero-actions">
             @if (signedIn)
             {
@@ -38,7 +38,7 @@
                     </svg>
                 </div>
                 <h3>Large file uploads</h3>
-                <p>Files up to @maxSize are sent in small chunks, so big uploads work reliably through the CDN, even on mobile connections.</p>
+                <p>@(maxSize is null ? "Files of any size" : $"Files up to {maxSize}") are sent in small chunks, so big uploads work reliably through the CDN, even on mobile connections.</p>
             </div>
         </div>
         <div class="col-md-4">
@@ -70,6 +70,6 @@
 </section>
 
 <section class="supported-section" aria-labelledby="types-title">
-    <h2 id="types-title" class="section-title">Supported file types</h2>
+    <h2 id="types-title" class="section-title">Any file type</h2>
     <partial name="_SupportedTypes" />
 </section>

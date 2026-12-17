@@ -9,7 +9,7 @@ namespace Trunk.Web.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/uploads")]
-public sealed class UploadsController(UploadService uploads) : ControllerBase
+public sealed class UploadsController(UploadService uploads, IHostApplicationLifetime lifetime) : ControllerBase
 {
     [HttpPost("")]
     public async Task<IActionResult> Start([FromBody] StartUploadRequest request, CancellationToken ct)
@@ -39,17 +39,39 @@ public sealed class UploadsController(UploadService uploads) : ControllerBase
             : Failure(outcome.Error, outcome.Message);
     }
 
+    /// <summary>
+    /// Assembling a very large file can take longer than the CDN allows for one request, so the work is tied to the
+    /// app's lifetime rather than the request: it finishes even if the client gets a timeout and switches to polling <see cref="Status"/>.
+    /// </summary>
     [HttpPost("{uploadId:guid}/complete")]
-    public async Task<IActionResult> Complete(Guid uploadId, CancellationToken ct)
+    public async Task<IActionResult> Complete(Guid uploadId)
     {
-        var outcome = await uploads.CompleteAsync(User.RequireUserId(), uploadId, ct);
+        var outcome = await uploads.CompleteAsync(User.RequireUserId(), uploadId, lifetime.ApplicationStopping);
+        if (outcome.Error == UploadError.InProgress)
+        {
+            return Accepted(new { state = "finalising" });
+        }
+
         if (!outcome.Succeeded)
         {
             return Failure(outcome.Error, outcome.Message);
         }
 
         var file = outcome.Value!;
-        return Ok(new { id = file.Id, name = file.DisplayName, sizeBytes = file.SizeBytes });
+        return Ok(new { state = "complete", id = file.Id, name = file.DisplayName, sizeBytes = file.SizeBytes });
+    }
+
+    [HttpGet("{uploadId:guid}")]
+    public async Task<IActionResult> Status(Guid uploadId, CancellationToken ct)
+    {
+        var status = await uploads.StatusAsync(User.RequireUserId(), uploadId, ct);
+        return status switch
+        {
+            null => NotFound(),
+            { State: UploadState.Complete, File: { } file } => Ok(new { state = "complete", id = file.Id, name = file.DisplayName, sizeBytes = file.SizeBytes }),
+            { State: UploadState.Finalising } => Ok(new { state = "finalising" }),
+            _ => Ok(new { state = "uploading" }),
+        };
     }
 
     [HttpDelete("{uploadId:guid}")]
@@ -61,7 +83,6 @@ public sealed class UploadsController(UploadService uploads) : ControllerBase
         var status = error switch
         {
             UploadError.NotFound => StatusCodes.Status404NotFound,
-            UploadError.InvalidFileType => StatusCodes.Status415UnsupportedMediaType,
             UploadError.TooLarge => StatusCodes.Status413PayloadTooLarge,
             UploadError.QuotaExceeded => StatusCodes.Status507InsufficientStorage,
             UploadError.TooManySessions => StatusCodes.Status429TooManyRequests,

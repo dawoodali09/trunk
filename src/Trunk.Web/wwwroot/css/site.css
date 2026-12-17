@@ -656,6 +656,7 @@ footer p { margin: 0; }
 .file-type-badge.document { background: #3b82f6; }
 .file-type-badge.image { background: #10b981; }
 .file-type-badge.archive { background: #f59e0b; }
+.file-type-badge.other { background: #64748b; }
 .file-type-item span:last-child { color: var(--text-secondary); font-size: 0.9rem; }
 
 .content-card {

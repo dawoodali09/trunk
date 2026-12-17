@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Features";
     var brand = BrandOptions.Value;
-    var maxSize = QuotaPolicy.Format(Storage.Value.MaxFileSizeBytes);
+    var maxSize = Storage.Value.MaxFileSizeBytes > 0 ? QuotaPolicy.Format(Storage.Value.MaxFileSizeBytes) : null;
     var chunk = QuotaPolicy.Format(Storage.Value.ChunkSizeBytes);
 }
 
@@ -14,7 +14,7 @@
 <section class="content-card" aria-labelledby="available">
     <h3 id="available"><span class="status-pill status-live">Available now</span> Uploading and managing files</h3>
     <ul class="feature-list">
-        <li><strong>Large uploads, up to @maxSize per file.</strong> Files are sent in @chunk chunks, with up to three at a time and automatic retries, so a dropped connection doesn't mean starting again from zero.</li>
+        <li><strong>Any file, @(maxSize is null ? "any size" : $"up to {maxSize} per file").</strong> Files are sent in @chunk chunks, with up to three at a time and automatic retries, so a dropped connection doesn't mean starting again from zero. Your storage quota is the only limit.</li>
         <li><strong>Drag and drop or tap to choose.</strong> Upload several files at once and see per-file progress (percentage and chunks).</li>
         <li><strong>Preview in the browser.</strong> Play MP4, WebM and MOV videos and view images and PDFs without downloading them.</li>
         <li><strong>Download and delete.</strong> Deleting asks for confirmation first and removes both the file and its stored content.</li>
@@ -43,6 +43,6 @@
 </section>
 
 <section class="supported-section" aria-labelledby="types-title">
-    <h2 id="types-title" class="section-title">Supported file types</h2>
+    <h2 id="types-title" class="section-title">Any file type</h2>
     <partial name="_SupportedTypes" />
 </section>

@@ -24,7 +24,7 @@ var services = builder.Services;
 
 services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.Section)
     .Validate(o => o.ChunkSizeBytes is >= 1024 and <= 16 * 1024 * 1024, "Storage:ChunkSizeBytes must be between 1 KB and 16 MB.")
-    .Validate(o => o.MaxFileSizeBytes > 0, "Storage:MaxFileSizeBytes must be positive.")
+    .Validate(o => o.MaxFileSizeBytes >= 0, "Storage:MaxFileSizeBytes must be 0 (no limit) or positive.")
     .ValidateOnStart();
 services.AddOptions<BrandOptions>().BindConfiguration(BrandOptions.Section);
 services.AddOptions<SetupOptions>().BindConfiguration(SetupOptions.Section);
@@ -135,6 +135,7 @@ services.AddHealthChecks();
 
 services.AddSingleton<IFileStore, LocalFileStore>();
 services.AddSingleton<SetupService>();
+services.AddSingleton<UploadCompletionTracker>();
 services.AddScoped<UploadService>();
 services.AddScoped<FileLibraryService>();
 services.AddScoped<UserAdminService>();

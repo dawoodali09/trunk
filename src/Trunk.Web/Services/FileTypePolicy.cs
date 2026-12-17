@@ -3,7 +3,11 @@ using Trunk.Web.Domain;
 
 namespace Trunk.Web.Services;
 
-/// <summary>Allow-list of uploadable file types. MIME types are server-derived and never trusted from the client.</summary>
+/// <summary>
+/// Classifies uploads by extension. Any file type may be uploaded (D-024); known types get a server-chosen
+/// content type and kind, and unknown types are stored as download-only <c>application/octet-stream</c>.
+/// MIME types are never trusted from the client.
+/// </summary>
 public static class FileTypePolicy
 {
     public sealed record FileTypeInfo(FileKind Kind, string ContentType, bool InlineSafe);
@@ -34,6 +38,11 @@ public static class FileTypePolicy
         [".pptx"] = new(FileKind.Document, "application/vnd.openxmlformats-officedocument.presentationml.presentation", false),
         [".txt"] = new(FileKind.Document, "text/plain; charset=utf-8", false),
         [".csv"] = new(FileKind.Document, "text/csv; charset=utf-8", false),
+        [".md"] = new(FileKind.Document, "text/markdown; charset=utf-8", false),
+        [".rtf"] = new(FileKind.Document, "application/rtf", false),
+        [".odt"] = new(FileKind.Document, "application/vnd.oasis.opendocument.text", false),
+        [".ods"] = new(FileKind.Document, "application/vnd.oasis.opendocument.spreadsheet", false),
+        [".odp"] = new(FileKind.Document, "application/vnd.oasis.opendocument.presentation", false),
 
         [".zip"] = new(FileKind.Archive, "application/zip", false),
         [".rar"] = new(FileKind.Archive, "application/vnd.rar", false),
@@ -41,8 +50,6 @@ public static class FileTypePolicy
         [".tar"] = new(FileKind.Archive, "application/x-tar", false),
         [".gz"] = new(FileKind.Archive, "application/gzip", false),
     }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
-
-    public static IEnumerable<string> AllowedExtensions => Types.Keys.Order(StringComparer.Ordinal);
 
     /// <summary>Extensions for one kind, upper-case without the dot (e.g. "MP4"), for display.</summary>
     public static IReadOnlyList<string> DisplayExtensions(FileKind kind) =>

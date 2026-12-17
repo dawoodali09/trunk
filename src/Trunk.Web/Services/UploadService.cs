@@ -11,14 +11,23 @@ public enum UploadError
 {
     None,
     NotFound,
-    InvalidFileType,
     InvalidSize,
     TooLarge,
     QuotaExceeded,
     TooManySessions,
     InvalidChunk,
     Incomplete,
+    InProgress,
 }
+
+public enum UploadState
+{
+    Uploading,
+    Finalising,
+    Complete,
+}
+
+public sealed record UploadStatus(UploadState State, StoredFile? File);
 
 public sealed record UploadOutcome<T>(T? Value, UploadError Error, string? Message)
 {
@@ -37,6 +46,7 @@ public sealed class UploadService(
     IOptions<StorageOptions> options,
     IHostEnvironment env,
     TimeProvider clock,
+    UploadCompletionTracker completions,
     ILogger<UploadService> logger)
 {
     private readonly StorageOptions _options = options.Value;
@@ -47,17 +57,12 @@ public sealed class UploadService(
         var displayName = FileTypePolicy.SanitizeDisplayName(fileName);
         var extension = FileTypePolicy.NormalizeExtension(displayName);
 
-        if (!FileTypePolicy.TryGet(extension, out _))
-        {
-            return UploadOutcome<UploadSessionInfo>.Fail(UploadError.InvalidFileType, "This file type is not supported.");
-        }
-
         if (sizeBytes <= 0)
         {
             return UploadOutcome<UploadSessionInfo>.Fail(UploadError.InvalidSize, "Empty files cannot be uploaded.");
         }
 
-        if (sizeBytes > _options.MaxFileSizeBytes)
+        if (_options.MaxFileSizeBytes > 0 && sizeBytes > _options.MaxFileSizeBytes)
         {
             return UploadOutcome<UploadSessionInfo>.Fail(UploadError.TooLarge, $"Files must be {FormatMegabytes(_options.MaxFileSizeBytes)} or smaller.");
         }
@@ -159,8 +164,61 @@ public sealed class UploadService(
         return UploadOutcome<int>.Ok(index);
     }
 
+    /// <summary>
+    /// Assembles the chunks into the stored file. Idempotent: the stored file reuses the upload id, so a retry after
+    /// a lost response returns the same file, and a retry while assembly is still running reports <see cref="UploadError.InProgress"/>.
+    /// </summary>
     public async Task<UploadOutcome<StoredFile>> CompleteAsync(string ownerId, Guid uploadId, CancellationToken ct)
     {
+        if (!completions.TryBegin(uploadId))
+        {
+            return UploadOutcome<StoredFile>.Fail(UploadError.InProgress, "This upload is still being finalised.");
+        }
+
+        try
+        {
+            return await AssembleAsync(ownerId, uploadId, ct);
+        }
+        finally
+        {
+            completions.End(uploadId);
+        }
+    }
+
+    public async Task<UploadStatus?> StatusAsync(string ownerId, Guid uploadId, CancellationToken ct)
+    {
+        var file = await db.Files.AsNoTracking().FirstOrDefaultAsync(f => f.Id == uploadId && f.OwnerId == ownerId, ct);
+        if (file is not null)
+        {
+            return new UploadStatus(UploadState.Complete, file);
+        }
+
+        // Checked before the session lookup: once assembly claims (deletes) the session, only the tracker knows about it.
+        var finalising = completions.IsInProgress(uploadId);
+        var session = await FindSessionAsync(ownerId, uploadId, ct);
+        if (session is not null)
+        {
+            return new UploadStatus(finalising ? UploadState.Finalising : UploadState.Uploading, null);
+        }
+
+        if (finalising)
+        {
+            // The session is already claimed; the file row may have been written since the first lookup.
+            file = await db.Files.AsNoTracking().FirstOrDefaultAsync(f => f.Id == uploadId && f.OwnerId == ownerId, ct);
+            return file is not null ? new UploadStatus(UploadState.Complete, file) : new UploadStatus(UploadState.Finalising, null);
+        }
+
+        return null;
+    }
+
+    private async Task<UploadOutcome<StoredFile>> AssembleAsync(string ownerId, Guid uploadId, CancellationToken ct)
+    {
+        var existing = await db.Files.AsNoTracking().FirstOrDefaultAsync(f => f.Id == uploadId && f.OwnerId == ownerId, ct);
+        if (existing is not null)
+        {
+            return UploadOutcome<StoredFile>.Ok(existing);
+        }
+
         var session = await FindSessionAsync(ownerId, uploadId, ct);
         if (session is null)
         {
@@ -232,7 +290,7 @@ public sealed class UploadService(
         var key = await store.CommitAsync(assembled, ct);
         var file = new StoredFile
         {
-            Id = Guid.NewGuid(),
+            Id = session.Id,
             OwnerId = ownerId,
             DisplayName = session.FileName,
             Extension = session.Extension,
@@ -261,6 +319,11 @@ public sealed class UploadService(
 
     public async Task<bool> AbortAsync(string ownerId, Guid uploadId, CancellationToken ct)
     {
+        if (completions.IsInProgress(uploadId))
+        {
+            return false;
+        }
+
         var deleted = await db.UploadSessions
             .Where(s => s.Id == uploadId && s.OwnerId == ownerId)
             .ExecuteDeleteAsync(ct);
@@ -276,10 +339,12 @@ public sealed class UploadService(
     public async Task<int> CleanupAbandonedAsync(CancellationToken ct)
     {
         var cutoff = clock.GetUtcNow().UtcDateTime - _options.AbandonedSessionTimeout;
-        var expired = await db.UploadSessions
+        var expired = (await db.UploadSessions
             .Where(s => s.LastActivityUtc < cutoff)
             .Select(s => s.Id)
-            .ToListAsync(ct);
+            .ToListAsync(ct))
+            .Where(id => !completions.IsInProgress(id))
+            .ToList();
 
         if (expired.Count > 0)
         {
@@ -296,7 +361,7 @@ public sealed class UploadService(
             var live = (await db.UploadSessions.Select(s => s.Id).ToListAsync(ct)).ToHashSet();
             foreach (var dir in Directory.EnumerateDirectories(_tempRoot))
             {
-                if (Guid.TryParseExact(Path.GetFileName(dir), "N", out var id) && live.Contains(id))
+                if (Guid.TryParseExact(Path.GetFileName(dir), "N", out var id) && (live.Contains(id) || completions.IsInProgress(id)))
                 {
                     continue;
                 }
