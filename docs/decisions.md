@@ -241,3 +241,27 @@ Format: **Context** → **Decision** → **Consequences**. Owner = Dawood; Lead 
 - **Consequences:**
   - The first http visit to `trunk.appitome.au` works, with no need for the zone-wide "Always Use HTTPS" switch, which would also affect other `appitome.au` sites.
   - Local page checks without `X-Forwarded-Proto: https` now get a 307 instead of a 500.
+## D-025 — Continuous deployment through a self-hosted runner on the production PC
+
+*2026-12-17 · accepted*
+
+- **Context:** CI already publishes `ghcr.io/dawoodali09/trunk:sha-<commit>` and `:latest` (public package) on every push to `main`. Deploying still meant someone pulling the image by hand on the production PC. That PC sits behind Cloudflare with no inbound ports, so GitHub cannot push to it.
+- **Decision:**
+  - A **self-hosted GitHub Actions runner** on the production PC pulls the work outbound. It has labels `self-hosted, windows, trunk-prod` and runs as a Windows service under a dedicated **non-admin local account** (`svc-trunk-runner`). That account is a member of `docker-users` only and has Modify rights on the deploy folder only. `deploy/install-runner.ps1` sets this up. It verifies the runner download's SHA-256 against the GitHub release, and reads the one-hour registration token hidden; the token is never stored or printed.
+  - `.github/workflows/deploy.yml` runs **only** after `CI` succeeds for a **push to `main` in this repository**, or on a manual `workflow_dispatch` from `main`. Fork pull requests can never reach the runner, and fork PR workflows also need approval (repo setting: all outside collaborators).
+  - It uses the GitHub environment `production`, restricted to `main`. There is no required reviewer, so a merge to `main` deploys by itself; the owner can add one later. Concurrency is `deploy-production`, so only one deploy runs at a time.
+  - In the deploy folder (repo variable `TRUNK_DEPLOY_DIR`, default `C:\Deploy\trunk`) the job runs `git fetch` and `git reset --hard <commit>`. `docker-compose.yml` and the scripts therefore always match the image. `.env` is git-ignored and stays put; its ACL allows only Administrators, SYSTEM and the runner account.
+  - `deploy/deploy.ps1 -Tag sha-<commit>`:
+    1. Refuses to run (exit 2) if the `trunk-db` volume is used by containers from another compose project, which would mean a second PostgreSQL on the same data. Otherwise it records the current `TRUNK_TAG` in `.env`.
+    2. Writes the new tag, pulls it, and runs `docker compose up -d --no-build`. The database and tunnel containers are left running, and no volume is ever removed.
+    3. Waits up to 120 s for `http://127.0.0.1:<TRUNK_PORT>/healthz` to return 200.
+    4. If the check fails, it **rolls back** to the previous tag, re-checks health and fails the job.
+    5. Afterwards it prunes old `sha-*` images, keeping the deployed one, the previous one and the 5 newest others.
+  - Rollback to any earlier build: *Actions → Deploy → Run workflow* with `tag = sha-<40-hex commit>`.
+  - A final step checks `https://trunk.appitome.au/healthz` and only warns, since a tunnel problem is not a bad build.
+  - CI skips pushes that change only Markdown or `docs/**` (`paths-ignore`). `communication.md` and decision-log commits therefore no longer rebuild or redeploy.
+- **Consequences:**
+  - Merging to `main` is releasing. The review and test gate is CI plus the Lead's local test run before merging.
+  - Schema migrations run at app start (D-020). A rollback is only safe while migrations are additive, so destructive migrations need a two-step release.
+  - Docker Desktop must be running on the PC for deploys to work. A deploy that fails because Docker is down leaves the running version untouched.
+  - The runner account can control Docker, which is effectively high privilege on this PC. That is why only `main` of this repository can schedule work on it.

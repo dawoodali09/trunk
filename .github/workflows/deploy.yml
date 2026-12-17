@@ -1,0 +1,70 @@
+name: Deploy
+
+# Continuous deployment to the production PC (D-025).
+# Runs on the self-hosted runner only after CI succeeded for a push to main in this repository;
+# fork pull requests can never reach the runner.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Image tag to deploy: sha-<40 hex> for a rollback, or empty for the current main commit"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: [self-hosted, windows, trunk-prod]
+    environment:
+      name: production
+      url: https://trunk.appitome.au
+    timeout-minutes: 20
+    steps:
+      - name: Sync deploy folder and deploy
+        shell: powershell
+        env:
+          DEPLOY_DIR: ${{ vars.TRUNK_DEPLOY_DIR || 'C:\Deploy\trunk' }}
+          COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          if ($env:COMMIT -notmatch '^[0-9a-f]{40}$') { Write-Host "bad commit '$env:COMMIT'"; exit 1 }
+          $tag = if ($env:INPUT_TAG) { $env:INPUT_TAG.Trim() } else { "sha-$env:COMMIT" }
+          if ($tag -notmatch '^(latest|sha-[0-9a-f]{40})$') { Write-Host "bad tag '$tag'"; exit 1 }
+
+          Set-Location -LiteralPath $env:DEPLOY_DIR
+          # Compose file and scripts come from the deployed commit; .env is git-ignored and stays.
+          git fetch --quiet origin main 2>&1 | ForEach-Object { "$_" }
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          git reset --quiet --hard $env:COMMIT 2>&1 | ForEach-Object { "$_" }
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          & powershell -NoProfile -ExecutionPolicy Bypass -File .\deploy\deploy.ps1 -Tag $tag -Path $env:DEPLOY_DIR
+          exit $LASTEXITCODE
+
+      - name: Public check
+        if: success()
+        shell: powershell
+        run: |
+          $code = curl.exe -s -o NUL -w '%{http_code}' --max-time 20 https://trunk.appitome.au/healthz
+          Write-Host "https://trunk.appitome.au/healthz -> HTTP $code"
+          if ($code -ne '200') { Write-Host '::warning::Local health is fine but the public URL is not (check the tunnel container).' }

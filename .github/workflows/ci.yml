@@ -5,6 +5,10 @@ on:
   push:
     branches:
       - main
+    # Docs and agent communication don't build an image, so they never trigger a production deploy (D-025).
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
 
 permissions:
   contents: read
