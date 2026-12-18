@@ -88,6 +88,8 @@ Settings live in `appsettings.json` and can be overridden with environment varia
 
 ## Deploy (Docker)
 
+Step-by-step manual for the production PC (install, update, rollback, backups and restore, troubleshooting): **[`docs/deployment.md`](docs/deployment.md)**. Quick start:
+
 ```powershell
 copy .env.example .env      # set POSTGRES_PASSWORD; optionally TRUNK_DATA=E:/Trunk/data
 docker compose up -d        # app on 127.0.0.1:8080, PostgreSQL 18 in a sibling container

@@ -12,7 +12,7 @@ The scope is broad. Review the current repository and local worktree first, then
 - Workspace: `/Volumes/Big Storage/Repos/FileUploads`
 - Primary checkout remote: `https://github.com/dawoodali09/trunk.git`
 - `main` contains the Trunk app: full foundation, Docker, CI, tests, docs and the `import-legacy` migration command. It was merged from `feature/core-foundation` via PR #1 (`3fa80c2`, 2026-12-17), and CI is green, including the GHCR image publish. Branch new work from `main`.
-- Design decisions: `docs/decisions.md` (D-001…D-025); setup, configuration and deploy instructions: `README.md`; legacy migration runbook: `docs/migration.md`.
+- Design decisions: `docs/decisions.md` (D-001…D-025); setup, configuration and deploy instructions: `README.md`; manual deployment runbook (Docker commands, scripts, backups): `docs/deployment.md`; legacy migration runbook: `docs/migration.md`.
 - Database: **PostgreSQL 18** in production (Docker, named volume `trunk-db`), SQLite for development and tests (D-020). SQL Server is no longer used: there is no licence for it. The legacy import needs only the `UploadMediaFiles` folder (D-021); a CSV export of the old SQL Server table is optional.
 - Public access: a **dedicated `trunk` Cloudflare Tunnel** run by the `tunnel` compose service (`--profile tunnel`), separate from the six existing tunnels on the host (D-022).
 - Product name: **Trunk**; tagline: **“Keeps everything.”** Production host: `trunk.appitome.au`.
