@@ -38,20 +38,6 @@ services:
       retries: 12
       start_period: 20s
 
-  # Dedicated Cloudflare Tunnel for Trunk only (D-022). Enabled with `--profile tunnel`.
-  # In the Zero Trust dashboard the public hostname must point to http://trunk:8080 (the compose service), not localhost.
-  tunnel:
-    image: cloudflare/cloudflared:latest
-    command: tunnel --no-autoupdate run
-    profiles: ["tunnel"]
-    environment:
-      # Empty default on purpose: compose interpolates every service, even ones whose profile is off,
-      # so a required (:?) variable here would block `docker compose up` before a tunnel exists.
-      TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN:-}"
-    depends_on:
-      - trunk
-    restart: unless-stopped
-
 volumes:
   trunk-data:
     name: trunk-data
